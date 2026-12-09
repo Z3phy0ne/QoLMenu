@@ -70,32 +70,6 @@ Shortcuts support comments if you would like to add notes inside of the command,
 ### Exporting / Importing
 You can share a bar or shortcut by pressing the `Export` button when editing it, this will copy a block of text that you can send to another person. In order to use this block of text, simply copy it and press the `Import` button on the plugin config's `Bar Manager` tab to import the text as a bar. You may also use the `Import` button when adding a new shortcut to import all shortcuts inside of the text into a preexisting bar or category.
 
-## FAQ
-> I'm completely lost and don't understand how to make my own bars or shortcuts
-
-Be sure to play around with the Demo Bar for a bit before trying to create your own bar. Additionally, create the bar without trying to utilize advanced features, i.e. just edit the `Name` and `Command` of shortcuts. After the bar contains all of the basic functions you want it to have, then you can start changing the way it looks, or adding advanced features. If you absolutely cannot solve how to do something, feel free to ask in the Dalamud Discord for assistance.
-
-
-> /wait doesn't appear to work!
-
-Shortcuts do not have the ability to wait or use any other macro specific command. You will need to run a macro (or use the custom macro feature) with the shortcut instead.
-
-
-> Where can I find bars / shortcuts that other people have made?
-
-The Dalamud Discord has a plugin preset channel that contains various presets that people have created.
-
-
-> Where is my config located?
-
-`%AppData%\XIVLauncher\pluginConfigs\QoLBar.json`
-
-
-> How can I suggest a feature?
-
-Ping me on the Dalamud Discord or [create an issue](https://github.com/UnknownX7/QoLBar/issues/new).
-
-
 > X isn't working!
 
 See above.
