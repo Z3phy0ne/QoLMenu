@@ -69,7 +69,3 @@ Shortcuts support comments if you would like to add notes inside of the command,
 
 ### Exporting / Importing
 You can share a bar or shortcut by pressing the `Export` button when editing it, this will copy a block of text that you can send to another person. In order to use this block of text, simply copy it and press the `Import` button on the plugin config's `Bar Manager` tab to import the text as a bar. You may also use the `Import` button when adding a new shortcut to import all shortcuts inside of the text into a preexisting bar or category.
-
-> X isn't working!
-
-See above.
