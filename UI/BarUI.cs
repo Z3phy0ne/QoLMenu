@@ -564,7 +564,7 @@ public class BarUI : IDisposable
                     ImGui.SetClipboardText(Importing.ExportBar(Config, true));
             }
             ImGui.SameLine();
-            if (ImGui.Button("QoL Bar Config"))
+            if (ImGui.Button("QoL Menu Config"))
                 QoLBar.Plugin.ToggleConfig();
 
             ImGuiEx.ClampWindowPosToViewport();

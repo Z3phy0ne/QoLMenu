@@ -1,8 +1,10 @@
-# QoL Bar
+# QoL Menu
 A [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher) plugin for creating custom menus for commands, similar to hotbars and macros.
 
 ## Getting Started
-Upon first installing through `/xlplugins`, you will be greeted by a blank bar at the bottom of your screen, and the Demo Bar, which will showcase the various features that can be utilized. This bar will be updated over time to showcase any new features and may be freely deleted at any point, as it can be recreated by right clicking the `Import` button on the plugin config.
+Add the [shared plugin repository](https://raw.githubusercontent.com/Z3phy0ne/DalamudPlugins/main/repo.json) under Dev Plugins and Custom Repositories in Dalamud Settings, then install QoL Menu through `/xlplugins`. Open the plugin configuration with `/qolmenu`.
+
+On first install, you will be greeted by a blank bar at the bottom of your screen, and the Demo Bar, which will showcase the various features that can be utilized. This bar will be updated over time to showcase any new features and may be freely deleted at any point, as it can be recreated by right clicking the `Import` button on the plugin config.
 
 - Terminology
   - Bar: These are the custom menus that contain shortcuts, and are similar to hotbars
@@ -31,7 +33,7 @@ To use an icon from the game, use `::#` as the shortcut's name, where # is the i
 Icons can have modifiers (`::x#`) which will change the way they display, these are detailed in the `Name` input tooltip when editing a shortcut with an icon. The most common use case is adding the glossy frame that the hotbar applies to all icons, i.e. `::f2914`.
 
 ### Icon Browser
-This plugin comes with a built-in browser for finding various icons, it can be accessed through the magnifying glass in the corner when editing / adding shortcuts, or through `/qolicons`. Clicking on these icons will copy their ID in the format `::#`, so that you can paste them into the name of shortcuts. Additionally, opening a shortcut's configuration while this menu is open will automatically change it to use the last clicked icon.
+This plugin comes with a built-in browser for finding various icons, it can be accessed through the magnifying glass in the corner when editing / adding shortcuts, or through `/qolmenuicons`. Clicking on these icons will copy their ID in the format `::#`, so that you can paste them into the name of shortcuts. Additionally, opening a shortcut's configuration while this menu is open will automatically change it to use the last clicked icon.
 
 ### Custom Icons
 To use a custom icon, follow the instructions on the Icon Browser's `Custom` tab.
@@ -43,7 +45,7 @@ The mode of a shortcut can be changed so that the command is executed differentl
 The dock and alignment of a bar will determine the side of the game window that the bar will position itself relative to. If you want to place a bar outside of the game, you can do so by using the `Undocked` option. This will let you drag the bar out of the game window (assuming the Dalamud option is enabled) and will change the position to be relative to the top left corner of your monitor.
 
 ### Pies
-By adding a hotkey to a bar, you can bring it up as a pie. Note that a bar can be hidden through `/qolvisible` and its hotkey will still work.
+By adding a hotkey to a bar, you can bring it up as a pie. Note that a bar can be hidden through `/qolmenuvisible` and its hotkey will still work.
 
 ### Condition Sets
 By adding a condition set to a bar through the plugin config's `Bar Manager` tab, it will automatically hide or reveal depending on the current game state. These can be created through the `Condition Sets` tab.

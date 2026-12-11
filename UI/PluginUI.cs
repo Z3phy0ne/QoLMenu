@@ -78,7 +78,7 @@ public class PluginUI : IDisposable
         if (!ImGuiEx.SetBoolOnGameFocus(ref _displayOutsideMain)) return;
 
         ImGui.SetNextWindowSizeConstraints(new Vector2(610, 650) * ImGuiHelpers.GlobalScale, ImGuiHelpers.MainViewport.Size);
-        ImGui.Begin("QoL Bar Configuration", ref configOpen);
+        ImGui.Begin("QoL Menu Configuration", ref configOpen);
 
         ImGuiEx.ShouldDrawInViewport(out _displayOutsideMain);
 

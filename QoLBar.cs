@@ -90,16 +90,16 @@ public class QoLBar : IDalamudPlugin
 
     public void ToggleConfig() => ui.ToggleConfig();
 
-    [Command("/qolbar")]
+    [Command("/qolmenu")]
     [HelpMessage("Open the configuration menu.")]
     public void ToggleConfig(string command, string argument) => ToggleConfig();
 
-    [Command("/qolicons")]
+    [Command("/qolmenuicons")]
     [HelpMessage("Open the icon browser.")]
     public void ToggleIconBrowser(string command = null, string argument = null) => IconBrowserUI.ToggleIconBrowser();
 
-    [Command("/qolvisible")]
-    [HelpMessage("Hide or reveal a bar using its name or index. Usage: /qolvisible [on|off|toggle] <bar>")]
+    [Command("/qolmenuvisible")]
+    [HelpMessage("Hide or reveal a bar using its name or index. Usage: /qolmenuvisible [on|off|toggle] <bar>")]
     private void OnQoLVisible(string command, string argument)
     {
         var reg = Regex.Match(argument, @"^(\w+) (.+)");
@@ -139,7 +139,7 @@ public class QoLBar : IDalamudPlugin
             }
         }
         else
-            PrintError("Usage: /qolvisible [on|off|toggle] <bar>");
+            PrintError("Usage: /qolmenuvisible [on|off|toggle] <bar>");
     }
 
     [Command("/performance")]
@@ -255,8 +255,8 @@ public class QoLBar : IDalamudPlugin
         }
     }
 
-    public static void PrintEcho(string message) => DalamudApi.ChatGui.Print($"[QoL Bar] {message}");
-    public static void PrintError(string message) => DalamudApi.ChatGui.PrintError($"[QoL Bar] {message}");
+    public static void PrintEcho(string message) => DalamudApi.ChatGui.Print($"[QoL Menu] {message}");
+    public static void PrintError(string message) => DalamudApi.ChatGui.PrintError($"[QoL Menu] {message}");
 
     protected virtual void Dispose(bool disposing)
     {
