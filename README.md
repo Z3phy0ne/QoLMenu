@@ -2,7 +2,7 @@
 A [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher) plugin for creating custom menus for commands, similar to hotbars and macros.
 
 ## Getting Started
-Add the [shared plugin repository](https://raw.githubusercontent.com/Z3phy0ne/DalamudPlugins/main/repo.json) under Dev Plugins and Custom Repositories in Dalamud Settings, then install QoL Menu through `/xlplugins`. Open the plugin configuration with `/qolmenu`.
+Add the [shared plugin repository](https://raw.githubusercontent.com/Z3phy0ne/ShadowRealm/main/repo.json) under Dev Plugins and Custom Repositories in Dalamud Settings, then install QoL Menu through `/xlplugins`. Open the plugin configuration with `/qolmenu`.
 
 On first install, you will be greeted by a blank bar at the bottom of your screen, and the Demo Bar, which will showcase the various features that can be utilized. This bar will be updated over time to showcase any new features and may be freely deleted at any point, as it can be recreated by right clicking the `Import` button on the plugin config.
 
