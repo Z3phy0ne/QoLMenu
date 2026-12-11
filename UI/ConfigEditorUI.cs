@@ -136,6 +136,9 @@ public static class ConfigEditorUI
                 QoLBar.Config.Save();
         }
 
+        if (sh.Type == ShortcutType.Command)
+            EditPieLink(sh, editing);
+
         if (sh.Type != ShortcutType.Spacer && (sh.Type != ShortcutType.Category || sh.Mode == ShortcutMode.Default))
         {
             var height = ImGui.GetFontSize() * Math.Min(sh.Command.Split('\n').Length + 1, 7) + ImGui.GetStyle().FramePadding.Y * 2; // ImGui issue #238: can't disable multiline scrollbar and it appears a whole line earlier than it should, so thats cool I guess
@@ -157,6 +160,46 @@ public static class ConfigEditorUI
                                    "\t' // <Comment> ' - Adds a comment.");
         }
     }
+
+    private static void EditPieLink(ShCfg shortcut, bool editing)
+    {
+        var config = QoLBar.Config;
+        var target = shortcut.PieLinkId.HasValue
+            ? config.BarCfgs.Find(bar => bar.PieId == shortcut.PieLinkId)
+            : null;
+        var preview = target == null
+            ? (shortcut.PieLinkId.HasValue ? "Missing bar" : "None")
+            : PieBarLabel(target, config.BarCfgs.IndexOf(target));
+
+        if (ImGui.BeginCombo("Pie Link", preview))
+        {
+            if (ImGui.Selectable("None", !shortcut.PieLinkId.HasValue))
+            {
+                shortcut.PieLinkId = null;
+                if (editing)
+                    config.Save();
+            }
+
+            for (var index = 0; index < config.BarCfgs.Count; index++)
+            {
+                var bar = config.BarCfgs[index];
+                ImGui.PushID(index);
+                if (ImGui.Selectable(PieBarLabel(bar, index), ReferenceEquals(bar, target)))
+                {
+                    bar.PieId ??= Guid.NewGuid();
+                    shortcut.PieLinkId = bar.PieId;
+                    config.Save();
+                }
+                ImGui.PopID();
+            }
+
+            ImGui.EndCombo();
+        }
+        ImGuiEx.SetItemTooltip("Hover over this shortcut in a Pie to open the selected bar as a radial menu. The bar does not need its own Pie hotkey.");
+    }
+
+    private static string PieBarLabel(BarCfg bar, int index) =>
+        string.IsNullOrWhiteSpace(bar.Name) ? $"Bar {index + 1}" : $"{bar.Name} ({index + 1})";
 
     public static unsafe bool EditShortcutName(ShCfg sh, bool editing)
     {

@@ -516,6 +516,8 @@ public class PluginUI : IDisposable
 
     private void AddBar(BarCfg bar)
     {
+        if (bar.PieId.HasValue && QoLBar.Config.BarCfgs.Exists(existing => existing.PieId == bar.PieId))
+            bar.PieId = Guid.NewGuid();
         QoLBar.Config.BarCfgs.Add(bar);
         bars.Add(new BarUI(bars.Count));
         QoLBar.Config.Save();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using static QoLBar.ShCfg;
@@ -9,123 +10,285 @@ namespace QoLBar;
 
 public static class PieUI
 {
-    // No reason anyone should want or need more than this, and it starts to look horrible
-    public const int maxLevels = 3;
-    public const int maxItems = 12;
+    private const int MaxLevels = 3;
+    private const int MaxItems = 12;
+    private static readonly List<Page> pages = new();
+    private static Vector2 center;
+    private static Vector2 originalMouse;
+    private static Vector2 hoverStart;
+    private static bool movedMouse;
 
-    public static bool enabled = false;
-    private static Vector2 _prevMousePos;
+    private sealed class Ring(List<ShortcutUI> shortcuts, ShortcutUI opener = null, float anchor = 0)
+    {
+        public readonly List<ShortcutUI> Shortcuts = shortcuts;
+        public readonly ShortcutUI Opener = opener;
+        public readonly float Anchor = anchor;
+        public bool Visited;
+        private int rotationSteps;
+        private float rotationOffset;
+        private float wheelRemainder;
+
+        public float UpdateRotation(float wheel, int divisions, out bool moving)
+        {
+            wheelRemainder += wheel;
+            var steps = (int)wheelRemainder;
+            wheelRemainder -= steps;
+            rotationSteps = (rotationSteps + steps) % divisions;
+            rotationOffset = (rotationOffset - steps) * MathF.Exp(-30f * ImGui.GetIO().DeltaTime);
+            if (MathF.Abs(rotationOffset) < 0.005f)
+                rotationOffset = 0;
+            moving = rotationOffset != 0;
+            return (rotationSteps + rotationOffset) * MathF.Tau / divisions;
+        }
+    }
+
+    private sealed class Page(BarUI bar)
+    {
+        public readonly BarUI Bar = bar;
+        public readonly List<Ring> Rings = new() { new Ring(bar.children) };
+        public bool BackPressed;
+    }
+
+    public static bool enabled;
+
     public static void Draw()
     {
         enabled = true;
-
-        foreach (var bar in QoLBar.Plugin.ui.bars)
+        var bars = QoLBar.Plugin.ui.bars;
+        if (pages.Count == 0)
         {
-            if (bar.Config.Hotkey > 0 && bar.CheckConditionSet())
-            {
-                ImGui.PushID(bar.ID);
+            var root = bars.Find(bar => bar.openPie && bar.Config.Hotkey > 0 && bar.CheckConditionSet());
+            if (root == null)
+                return;
 
-                if (bar.openPie)
-                    ImGui.OpenPopup("PieBar");
-
-                if (ImGuiPie.BeginPiePopup("PieBar", bar.openPie))
-                {
-                    if (ImGuiPie.IsPieAppearing() && QoLBar.Config.PiesAlwaysCenter)
-                    {
-                        ImGuiPie.SetPieCenter(ImGuiHelpers.MainViewport.GetCenter());
-
-                        if (QoLBar.Config.PiesMoveMouse)
-                        {
-                            var io = ImGui.GetIO();
-                            _prevMousePos = io.MousePos;
-
-                            io.WantSetMousePos = true;
-                            io.MousePos = ImGuiHelpers.MainViewport.GetCenter();
-                        }
-                    }
-
-                    if (!bar.Config.NoBackground)
-                    {
-                        var opacity = (uint)Math.Min(Math.Max(QoLBar.Config.PieOpacity, 0), 255);
-                        var buttonCol = opacity << 24;
-                        var buttonHoverCol = (Math.Min((uint)(opacity * 1.7f), 255) << 24) + 0x404040;
-                        ImGui.PushStyleColor(ImGuiCol.Button, buttonCol);
-                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, buttonHoverCol);
-                    }
-                    else
-                    {
-                        ImGui.PushStyleColor(ImGuiCol.Button, 0);
-                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0);
-                    }
-
-                    ImGuiPie.SetPieRadius(50);
-                    ImGuiPie.SetPieScale(ImGuiHelpers.GlobalScale * bar.Config.Scale);
-                    if (!QoLBar.Config.PieAlternateAngle)
-                        ImGuiPie.SetPieRotationOffset((float)(Math.PI - Math.PI / bar.children.Count));
-                    ImGuiPie.DisableRepositioning();
-
-                    DrawChildren(bar.children);
-
-                    ImGuiPie.EndPiePopup();
-
-                    ImGui.PopStyleColor(2);
-
-                    if (!bar.openPie && QoLBar.Config.PiesReturnMouse)
-                    {
-                        var io = ImGui.GetIO();
-                        io.WantSetMousePos = true;
-                        io.MousePos = QoLBar.Config.PiesReadjustMouse ? (_prevMousePos + (io.MousePos - ImGuiHelpers.MainViewport.GetCenter())) : _prevMousePos;
-                    }
-                }
-
-                ImGui.PopID();
-            }
+            var config = QoLBar.Config;
+            originalMouse = ImGui.GetMousePos();
+            center = config.PiesAlwaysCenter ? ImGuiHelpers.MainViewport.GetCenter() : originalMouse;
+            hoverStart = center;
+            if (config.PiesAlwaysCenter && config.PiesMoveMouse)
+                CenterMouse();
+            pages.Add(new Page(root));
         }
+
+        var rootBar = pages[0].Bar;
+        if (!bars.Contains(rootBar) || !rootBar.CheckConditionSet() || rootBar.Config.Hotkey == 0 || !Game.IsGameFocused)
+        {
+            Close();
+            return;
+        }
+
+        while (pages.Count > 1 && (!bars.Contains(pages[^1].Bar) || !pages[^1].Bar.CheckConditionSet()))
+        {
+            pages.RemoveAt(pages.Count - 1);
+            CloseRings(pages[^1], 1);
+            CenterMouse();
+        }
+
+        var viewport = ImGuiHelpers.MainViewport;
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowPos(viewport.Pos);
+        ImGui.SetNextWindowSize(viewport.Size);
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings
+            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav
+            | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus;
+        if (ImGui.Begin("##QoLBarPie", flags))
+            DrawPage(rootBar.openPie);
+        ImGui.End();
+
+        if (!rootBar.openPie)
+            Close();
     }
 
-    static int totalLevels = 0;
-    public static void DrawChildren(List<ShortcutUI> children)
+    private static void DrawPage(bool held)
     {
-        ++totalLevels;
-        var totalItems = 0;
-        foreach (var sh in children)
+        var config = QoLBar.Config;
+        var page = pages[^1];
+        var mouse = ImGui.GetMousePos();
+        var mouseRadius = Vector2.Distance(mouse, center);
+        var thickness = MathF.Max(1f, 50f * ImGuiHelpers.GlobalScale * page.Bar.Config.Scale);
+        var ringPosition = (mouseRadius - ImGuiPie.InnerRadius) / thickness;
+        if (ringPosition < 0)
+            CloseRings(page, 1);
+
+        var hoveredLevel = ringPosition < 0 ? -1 : Math.Min((int)ringPosition, page.Rings.Count - 1);
+        // Scrolling only affects a ring under the pointer, even when gesture selection extends beyond it.
+        var wheelLevel = ringPosition < 0 || ringPosition >= page.Rings.Count ? -1 : (int)ringPosition;
+        var wheel = held && wheelLevel >= 0 ? ImGui.GetIO().MouseWheel : 0;
+        var opacity = (uint)Math.Clamp(config.PieOpacity, 0, 255);
+        var color = page.Bar.Config.NoBackground ? 0 : opacity << 24;
+        var hoverColor = page.Bar.Config.NoBackground ? 0 : (Math.Min((uint)(opacity * 1.7f), 255) << 24) | 0x404040;
+
+        ShortcutUI hoveredShortcut = null;
+        var hoveredAngle = 0f;
+        var mouseOverVisibleRing = wheelLevel == hoveredLevel && hoveredLevel >= 0;
+        var selectedRingMoving = false;
+        ShortcutUI secondRingFallback = null;
+        var secondRingFallbackAngle = 0f;
+        var secondRingMoving = false;
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.PushClipRectFullScreen();
+        for (var level = 0; level < page.Rings.Count; level++)
         {
-            ImGui.PushID(sh.ID);
-
-            if (totalLevels < maxLevels && sh.Config.Type == ShortcutType.Category && sh.Config.Mode == ShortcutMode.Default)
+            var ring = page.Rings[level];
+            if (wheelLevel >= level)
+                ring.Visited = true;
+            var entries = ring.Shortcuts.Where(shortcut => shortcut.Config.Type != ShortcutType.Spacer).Take(MaxItems).ToArray();
+            var openCategoryIndex = -1;
+            if (level + 1 < page.Rings.Count)
             {
-                var open = ImGuiPie.BeginPieMenu($"{sh.Config.Name}");
-                ImGuiPie.PieDrawOverride(DrawShortcut(sh));
-                if (open)
-                {
-                    if (ImGuiPie.IsItemActivated())
-                        sh.OnClick(false, true, false);
-
-                    DrawChildren(sh.children);
-
-                    ImGuiPie.EndPieMenu();
-                }
-
-                totalItems++;
-            }
-            else if (sh.Config.Type != ShortcutType.Spacer)
-            {
-                if (ImGuiPie.PieMenuItem($"{sh.Config.Name}"))
-                    sh.OnClick(false, true, false);
-                ImGuiPie.PieDrawOverride(DrawShortcut(sh));
-
-                totalItems++;
+                openCategoryIndex = Array.IndexOf(entries, page.Rings[level + 1].Opener);
+                if (openCategoryIndex < 0)
+                    CloseRings(page, level + 1);
             }
 
-            ImGui.PopID();
-
-            if (totalItems >= maxItems) break;
+            var divisions = Math.Max(3 * (level + 1), entries.Length);
+            var slice = MathF.Tau / divisions;
+            var angle = level == 0 ? -MathF.PI / 2 : ring.Anchor;
+            if (level == 0 && entries.Length > 0 && !config.PieAlternateAngle)
+                angle += MathF.PI - MathF.PI / entries.Length;
+            angle += ring.UpdateRotation(level == wheelLevel ? wheel : 0, divisions, out var moving);
+            var startAngle = angle - slice * (entries.Length - 1) / 2;
+            var inner = ImGuiPie.InnerRadius + level * thickness;
+            var canOpenCategory = level < MaxLevels - 1;
+            var hovered = ImGuiPie.DrawRing(center, inner, inner + thickness, startAngle, slice, entries.Length,
+                level == hoveredLevel, mouseOverVisibleRing, openCategoryIndex, color, hoverColor,
+                index => IsLink(entries[index]) || (canOpenCategory && IsCategory(entries[index])),
+                (index, position, selected, emphasis) => DrawShortcut(entries[index], emphasis)(position, selected),
+                out var angularIndex);
+            if (level == 1 && angularIndex >= 0 && IsCategory(entries[angularIndex]))
+            {
+                secondRingMoving = moving;
+                secondRingFallback = entries[angularIndex];
+                secondRingFallbackAngle = startAngle + slice * angularIndex;
+            }
+            if (level == hoveredLevel)
+                selectedRingMoving = moving;
+            if (hovered >= 0)
+            {
+                hoveredShortcut = entries[hovered];
+                hoveredAngle = startAngle + slice * hovered;
+            }
         }
-        --totalLevels;
+
+        var backHovered = pages.Count > 1 && DrawBackButton();
+        drawList.PopClipRect();
+
+        if (!held)
+        {
+            if (hoveredShortcut != null && !IsLink(hoveredShortcut) && !Keybind.PieInputBlocked)
+                hoveredShortcut.OnClick(false, true, false, outsideDraw: true);
+            return;
+        }
+
+        // Back requires a fresh press on the button.
+        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            page.BackPressed = backHovered;
+        if (ImGui.IsMouseReleased(ImGuiMouseButton.Left))
+        {
+            var goBack = page.BackPressed && backHovered;
+            page.BackPressed = false;
+
+            if (goBack)
+            {
+                pages.RemoveAt(pages.Count - 1);
+                CloseRings(pages[^1], 1);
+                CenterMouse();
+                return;
+            }
+        }
+
+        // Keep sibling categories reachable across the second ring's outer edge and
+        // through gaps in the open third ring.
+        var besideSecondRing = ringPosition >= 2 && (wheelLevel == 2 || ringPosition < 2.35f);
+        if (held && hoveredShortcut == null && besideSecondRing && secondRingFallback != null
+            && (page.Rings.Count < MaxLevels || page.Rings[2].Opener != secondRingFallback))
+        {
+            hoveredLevel = 1;
+            hoveredShortcut = secondRingFallback;
+            hoveredAngle = secondRingFallbackAngle;
+            selectedRingMoving |= secondRingMoving;
+        }
+
+        // Keep the pointer position at the wheel step so movement during easing still counts.
+        if (wheel != 0 || hoveredLevel < 0)
+        {
+            hoverStart = mouse;
+            return;
+        }
+        if (selectedRingMoving || mouse == hoverStart || hoveredShortcut == null)
+            return;
+        hoverStart = mouse;
+
+        if (IsLink(hoveredShortcut))
+        {
+            var target = QoLBar.Plugin.ui.bars.Find(bar => bar.Config.PieId == hoveredShortcut.Config.PieLinkId);
+            if (target != null && target.CheckConditionSet() && !pages.Exists(previous => previous.Bar == target))
+            {
+                pages.Add(new Page(target));
+                CenterMouse();
+            }
+            return;
+        }
+
+        var next = hoveredLevel + 1;
+        if (next < page.Rings.Count && page.Rings[next].Opener == hoveredShortcut)
+        {
+            if (page.Rings[next].Visited)
+                CloseRings(page, next);
+            return;
+        }
+
+        CloseRings(page, next);
+        if (next < MaxLevels && IsCategory(hoveredShortcut))
+            page.Rings.Add(new Ring(hoveredShortcut.children, hoveredShortcut, hoveredAngle));
     }
 
-    // TODO: what the fuck
-    public static Action<Vector2, bool> DrawShortcut(ShortcutUI ui)
+    private static void CloseRings(Page page, int keep)
+    {
+        if (page.Rings.Count > keep)
+            page.Rings.RemoveRange(keep, page.Rings.Count - keep);
+    }
+
+    private static bool IsLink(ShortcutUI shortcut) =>
+        shortcut.Config.Type == ShortcutType.Command && shortcut.Config.PieLinkId.HasValue;
+
+    private static bool IsCategory(ShortcutUI shortcut) =>
+        shortcut.Config.Type == ShortcutType.Category && shortcut.Config.Mode == ShortcutMode.Default;
+
+    private static bool DrawBackButton()
+    {
+        var hovered = Vector2.DistanceSquared(ImGui.GetMousePos(), center) < ImGuiPie.InnerRadius * ImGuiPie.InnerRadius;
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddCircleFilled(center, ImGuiPie.InnerRadius - 2,
+            ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button));
+        const string label = "Back";
+        drawList.AddText(center - ImGui.CalcTextSize(label) / 2, ImGui.GetColorU32(ImGuiCol.Text), label);
+        return hovered;
+    }
+
+    private static void CenterMouse()
+    {
+        var io = ImGui.GetIO();
+        io.WantSetMousePos = true;
+        io.MousePos = center;
+        hoverStart = center;
+        movedMouse = true;
+    }
+
+    internal static void Close()
+    {
+        if (movedMouse && QoLBar.Config.PiesReturnMouse && Game.IsGameFocused)
+        {
+            var io = ImGui.GetIO();
+            var offset = QoLBar.Config.PiesReadjustMouse ? io.MousePos - center : Vector2.Zero;
+            io.WantSetMousePos = true;
+            io.MousePos = originalMouse + offset;
+        }
+        pages.Clear();
+        movedMouse = false;
+    }
+
+    private static Action<Vector2, bool> DrawShortcut(ShortcutUI ui, float emphasis)
     {
         var sh = ui.DisplayedUI.Config;
         var bar = ui.parentBar.Config;
@@ -138,6 +301,7 @@ public static class PieUI
             c.W += sh.ColorAnimation / 255f; // Temporary
             if (c.W > 1)
                 c = ShortcutUI.AnimateColor(c);
+            c.W *= emphasis;
             var color = ImGui.ColorConvertFloat4ToU32(c);
 
             var drawList = ImGui.GetWindowDrawList();

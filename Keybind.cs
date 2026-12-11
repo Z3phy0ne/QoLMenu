@@ -256,6 +256,7 @@ public static class Keybind
     private static readonly byte[] keyboardState = new byte[256];
     private static readonly QoLKeyState[] keyStates = new QoLKeyState[keyboardState.Length];
     private static readonly HashSet<int> conflictingHotkeys = new();
+    internal static bool PieInputBlocked => Disabled;
     private static bool Disabled => Game.IsGameTextInputActive || !Game.IsGameFocused || ImGui.GetIO().WantCaptureKeyboard;
 
     [DllImport("user32.dll")]
@@ -338,6 +339,9 @@ public static class Keybind
     {
         conflictingHotkeys.Clear();
 
+        foreach (var bar in QoLBar.Plugin.ui.bars)
+            bar.openPie = false;
+
         if (!PieUI.enabled) return;
 
         foreach (var bar in QoLBar.Plugin.ui.bars.Where(bar => bar.Config.Hotkey > 0 && bar.CheckConditionSet()))
@@ -350,8 +354,6 @@ public static class Keybind
                 bar.openPie = true;
                 return;
             }
-
-            bar.openPie = false;
         }
 
         PieUI.enabled = false; // Used to disable all pies if the UI is hidden
