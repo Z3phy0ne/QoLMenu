@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
     <PropertyGroup>
-        <Version>2.3.3.11</Version>
+        <Version>2.3.3.12</Version>
         <AssemblyName>QoLMenu</AssemblyName>
         <Nullable>disable</Nullable>
         <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>

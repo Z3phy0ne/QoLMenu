@@ -3,7 +3,7 @@
   "Name": "QoL Menu",
   "Punchline": "Customizable hotbars and linked radial menus",
   "Description": "A plugin designed to provide a simple, customizable and always available interface for chat commands\nor other plugins to alleviate the need for using macros and hotbar space to achieve similar results.\n\nOpen settings with /qolmenu. Pie menus support per-ring scrolling and links to other bars.",
-  "IconUrl": "https://raw.githubusercontent.com/goatcorp/PluginDistD17/main/stable/QoLBar/images/icon.png",
+  "IconUrl": "https://raw.githubusercontent.com/Z3phy0ne/QoLMenu/master/images/icon.png",
   "ImageUrls": [
     ""
   ],
