@@ -526,7 +526,7 @@ public static class ImGuiPie
                 var maxAngle = angle + slice / 2;
                 drawList.PathArcTo(center, outerRadius - padding, minAngle + outerGap, maxAngle - outerGap, segments);
                 drawList.PathArcTo(center, innerRadius + padding, maxAngle - innerGap, minAngle + innerGap, segments);
-                drawList.PathStroke(0xFFF5F5F5, ImDrawFlags.Closed, 2.5f);
+                drawList.PathStroke(MenuTheme.PieOutline, ImDrawFlags.Closed, 2.5f);
             }
 
             if (navigation)

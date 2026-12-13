@@ -114,9 +114,9 @@ public static class PieUI
         // Scrolling only affects a ring under the pointer, even when gesture selection extends beyond it.
         var wheelLevel = ringPosition < 0 || ringPosition >= page.Rings.Count ? -1 : (int)ringPosition;
         var wheel = held && wheelLevel >= 0 ? ImGui.GetIO().MouseWheel : 0;
-        var opacity = (uint)Math.Clamp(config.PieOpacity, 0, 255);
-        var color = page.Bar.Config.NoBackground ? 0 : opacity << 24;
-        var hoverColor = page.Bar.Config.NoBackground ? 0 : (Math.Min((uint)(opacity * 1.7f), 255) << 24) | 0x404040;
+        var opacity = Math.Clamp(config.PieOpacity, 0, 255);
+        var color = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(opacity, false);
+        var hoverColor = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(Math.Min(opacity * 17 / 10, 255), true);
 
         ShortcutUI hoveredShortcut = null;
         var hoveredAngle = 0f;

@@ -276,10 +276,7 @@ public class BarUI : IDisposable
 
         if (_firstframe || _reveal || (barPos != hidePos) || (!IsDocked && _lastReveal)) // Don't bother to render when fully off screen
         {
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 0);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0);
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(Config.Spacing[0], Config.Spacing[1]));
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.286f, 0.286f, 0.286f, 0.9f));
 
             SetPosition();
             ImGui.SetNextWindowSize(barSize);
@@ -315,8 +312,7 @@ public class BarUI : IDisposable
 
             ImGui.End();
 
-            ImGui.PopStyleColor();
-            ImGui.PopStyleVar(3);
+            ImGui.PopStyleVar();
         }
 
         if (!_reveal)

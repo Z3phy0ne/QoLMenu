@@ -54,6 +54,7 @@ public class PluginUI : IDisposable
     {
         if (!IsVisible) return;
 
+        using var theme = MenuTheme.Push();
         mousePos = ImGui.GetMousePos();
 
         IconBrowserUI.Draw();
@@ -73,130 +74,173 @@ public class PluginUI : IDisposable
         ImGuiEx.DoSlider();
     }
 
+    private enum ConfigPage { Bars, Conditions, Backups, Settings, Debug }
+
+    private static readonly string[] PageNames = ["Bars", "Conditions", "Backups", "Settings", "Debug"];
+    private ConfigPage configPage;
+
     private void DrawPluginConfig()
     {
-        if (!ImGuiEx.SetBoolOnGameFocus(ref _displayOutsideMain)) return;
+        if (!ImGuiEx.SetBoolOnGameFocus(ref _displayOutsideMain))
+            return;
 
-        ImGui.SetNextWindowSizeConstraints(new Vector2(610, 650) * ImGuiHelpers.GlobalScale, ImGuiHelpers.MainViewport.Size);
-        ImGui.Begin("QoL Menu Configuration", ref configOpen);
+        var scale = ImGuiHelpers.GlobalScale;
+        var viewportSize = ImGuiHelpers.MainViewport.Size;
+        ImGui.SetNextWindowSize(Vector2.Min(new Vector2(840, 620) * scale, viewportSize), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSizeConstraints(Vector2.Min(new Vector2(765, 410) * scale, viewportSize), viewportSize);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14, 12) * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(9, 5) * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(10, 7) * scale);
 
-        ImGuiEx.ShouldDrawInViewport(out _displayOutsideMain);
-
-        if (ImGui.BeginTabBar("Config Tabs"))
+        if (ImGui.Begin("QoL Menu Configuration", ref configOpen))
         {
-            if (ImGui.BeginTabItem("Bar Manager"))
+            ImGuiEx.ShouldDrawInViewport(out _displayOutsideMain);
+            if (ImGui.GetContentRegionAvail().X >= 720 * scale)
             {
-                DrawBarManager();
-                ImGui.EndTabItem();
+                ImGui.PushStyleColor(ImGuiCol.ChildBg, MenuTheme.Panel);
+                if (ImGui.BeginChild("##Navigation", new Vector2(142 * scale, 0), true))
+                {
+                    for (var index = 0; index < PageNames.Length; index++)
+                    {
+                        var selected = (int)configPage == index;
+                        if (selected)
+                            MenuTheme.PushAccentButton();
+                        else
+                            ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
+
+                        if (ImGui.Button(PageNames[index], new Vector2(-1, 32 * scale)))
+                            configPage = (ConfigPage)index;
+
+                        ImGui.PopStyleColor(selected ? 3 : 1);
+                    }
+                }
+                ImGui.EndChild();
+                ImGui.PopStyleColor();
+                ImGui.SameLine();
+            }
+            else
+            {
+                ImGui.SetNextItemWidth(-1);
+                if (ImGui.BeginCombo("##Navigation", PageNames[(int)configPage]))
+                {
+                    for (var index = 0; index < PageNames.Length; index++)
+                        if (ImGui.Selectable(PageNames[index], (int)configPage == index))
+                            configPage = (ConfigPage)index;
+                    ImGui.EndCombo();
+                }
             }
 
-            if (ImGui.BeginTabItem("Condition Sets"))
+            if (ImGui.BeginChild("##SettingsPage", Vector2.Zero, true))
             {
-                ConditionSetUI.Draw();
-                ImGui.EndTabItem();
+                switch (configPage)
+                {
+                    case ConfigPage.Bars: DrawBarManager(); break;
+                    case ConfigPage.Conditions: ConditionSetUI.Draw(); break;
+                    case ConfigPage.Backups: DrawBackupManager(); break;
+                    case ConfigPage.Settings: DrawSettingsMenu(); break;
+                    case ConfigPage.Debug: DrawDebugMenu(); break;
+                }
             }
-
-            if (ImGui.BeginTabItem("Backups"))
-            {
-                DrawBackupManager();
-                ImGui.EndTabItem();
-            }
-
-            if (ImGui.BeginTabItem("Settings"))
-            {
-                DrawSettingsMenu();
-                ImGui.EndTabItem();
-            }
-
-            if (ImGui.BeginTabItem("Debug"))
-            {
-                DrawDebugMenu();
-                ImGui.EndTabItem();
-            }
-
-            ImGui.EndTabBar();
+            ImGui.EndChild();
         }
 
         ImGui.End();
+        ImGui.PopStyleVar(3);
     }
 
     private void DrawBarManager()
     {
-        Vector2 textsize = new(-1, 0);
-        float textx = 0.0f;
+        var scale = ImGuiHelpers.GlobalScale;
+        MenuTheme.PushAccentButton();
+        var add = ImGui.Button("+ Add bar");
+        ImGui.PopStyleColor();
+        if (add)
+            AddBar(new BarCfg { Editing = true });
 
-        var letterButtonSize = new Vector2(ImGui.CalcTextSize("O").X + ImGui.GetStyle().FramePadding.X * 2, 0);
-
-        ImGui.Columns(3, "QoLBarsList", false);
-        for (int i = 0; i < bars.Count; i++)
+        ImGui.SameLine();
+        if (ImGui.Button("Import"))
+            ImportBar(ImGuiEx.TryGetClipboardText());
+        if (ImGui.IsItemHovered())
         {
-            ImGui.PushID(i);
+            ImGui.SetTooltip("Import a bar or shortcut from the clipboard.\nRight click to add the demo bar.");
+            if (ImGui.IsMouseReleased(ImGuiMouseButton.Right))
+                AddDemoBar();
+        }
 
-            var bar = QoLBar.Config.BarCfgs[i];
+        ImGui.Spacing();
+        if (bars.Count == 0)
+        {
+            ImGui.TextDisabled("No bars yet.");
+            return;
+        }
 
-            ImGui.Text($"#{i + 1}");
-            ImGui.SameLine();
+        var style = ImGui.GetStyle();
+        var actionsWidth = ImGui.CalcTextSize("EditShow↑↓ExportDelete").X
+            + style.FramePadding.X * 12 + style.ItemSpacing.X * 5 + 2 * scale;
+        var tableFlags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp;
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(8, 6) * scale);
+        if (!ImGui.BeginTable("QoLBarsList", 3, tableFlags))
+        {
+            ImGui.PopStyleVar();
+            return;
+        }
 
-            textx = ImGui.GetCursorPosX();
+        ImGui.TableSetupColumn("Bar name", ImGuiTableColumnFlags.WidthStretch, 1);
+        ImGui.TableSetupColumn("Condition set", ImGuiTableColumnFlags.WidthStretch, 1);
+        ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, actionsWidth);
+        ImGui.TableHeadersRow();
 
+        var removeIndex = -1;
+        var moveIndex = -1;
+        var moveDown = false;
+        for (var index = 0; index < bars.Count; index++)
+        {
+            ImGui.PushID(index);
+            var bar = bars[index];
+            ImGui.TableNextRow();
+            ImGui.TableSetColumnIndex(0);
             ImGui.SetNextItemWidth(-1);
-            if (ImGui.InputText("##Name", ref bar.Name, 32))
+            if (ImGui.InputTextWithHint("##Name", $"Bar {index + 1}", ref bar.Config.Name, 32))
                 QoLBar.Config.Save();
 
-            textsize = ImGui.GetItemRectSize();
+            ImGui.TableSetColumnIndex(1);
+            DrawBarCondition(bar.Config);
 
-            ImGui.NextColumn();
-
-            if (ImGui.Button("O", letterButtonSize))
-                ImGui.OpenPopup($"BarConfig##{i}");
-            ImGuiEx.SetItemTooltip("Options");
-            bars[i].DrawConfig();
+            ImGui.TableSetColumnIndex(2);
+            if (ImGui.Button("Edit"))
+                ImGui.OpenPopup($"BarConfig##{index}");
+            bar.DrawConfig();
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(27 * ImGuiHelpers.GlobalScale);
-            if (ImGui.Button(bar.Hidden ? "R" : "H", letterButtonSize))
-                bars[i].IsHidden = !bars[i].IsHidden;
-            ImGuiEx.SetItemTooltip(bar.Hidden ? "Reveal" : "Hide");
+            if (ImGui.Button(bar.IsHidden ? "Show" : "Hide"))
+                bar.IsHidden = !bar.IsHidden;
             ImGui.SameLine();
-            var preview = ((bar.ConditionSet >= 0) && (bar.ConditionSet < QoLBar.Config.CndSetCfgs.Count)) ? $"[{bar.ConditionSet + 1}] {QoLBar.Config.CndSetCfgs[bar.ConditionSet].Name}" : "Condition Set";
-            if (ImGui.BeginCombo("##Condition", preview))
-            {
-                if (ImGui.Selectable("None", bar.ConditionSet == -1))
-                {
-                    bar.ConditionSet = -1;
-                    QoLBar.Config.Save();
-                }
-                for (int idx = 0; idx < QoLBar.Config.CndSetCfgs.Count; idx++)
-                {
-                    if (ImGui.Selectable($"[{idx + 1}] {QoLBar.Config.CndSetCfgs[idx].Name}", idx == bar.ConditionSet))
-                    {
-                        bar.ConditionSet = idx;
-                        QoLBar.Config.Save();
-                    }
-                }
-                ImGui.EndCombo();
-            }
-            ImGuiEx.SetItemTooltip("Applies a condition set to the bar that will control when it is shown.\n" +
-                                   "Useful for making groups of bars that all display at the same time.\n" +
-                                   "You can make these on the \"Condition Sets\" tab at the top of this window.");
 
-            ImGui.NextColumn();
-
+            ImGui.BeginDisabled(index == 0);
             if (ImGui.Button("↑"))
-                ShiftBar(i, false);
+                moveIndex = index;
+            ImGui.EndDisabled();
+            ImGuiEx.SetItemTooltip("Move up");
             ImGui.SameLine();
+
+            ImGui.BeginDisabled(index == bars.Count - 1);
             if (ImGui.Button("↓"))
-                ShiftBar(i, true);
+            {
+                moveIndex = index;
+                moveDown = true;
+            }
+            ImGui.EndDisabled();
+            ImGuiEx.SetItemTooltip("Move down");
             ImGui.SameLine();
-            if (ImGui.Button("Export"))
-                ImGui.SetClipboardText(ExportBar(i, false));
+
+            var export = ImGui.Button("Export");
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip("Export to clipboard with minimal settings (May change with updates).\n" +
-                                 "Right click to export with every setting (Longer string, doesn't change).");
-
+                ImGui.SetTooltip("Copy a compact export. Right click to include every setting.");
                 if (ImGui.IsMouseReleased(ImGuiMouseButton.Right))
-                    ImGui.SetClipboardText(ExportBar(i, true));
+                    ImGui.SetClipboardText(ExportBar(index, true));
             }
+            if (export)
+                ImGui.SetClipboardText(ExportBar(index, false));
 
             if (bars.Count > 1)
             {
@@ -205,41 +249,54 @@ public class PluginUI : IDisposable
                     ConfigEditorUI.DisplayRightClickDeleteMessage();
                 if (ImGui.IsItemHovered())
                 {
-                    ImGui.SetTooltip($"Right click this button to delete bar #{i + 1}!" +
-                                     (QoLBar.Config.ExportOnDelete ? "\nThe bar will be exported to clipboard first." : ""));
-
+                    ImGui.SetTooltip(QoLBar.Config.ExportOnDelete
+                        ? "Right click to copy and remove this bar."
+                        : "Right click to remove this bar.");
                     if (ImGui.IsMouseReleased(ImGuiMouseButton.Right))
-                    {
-                        ImGui.ClearWindowFocus(); // Kill focus to prevent ImGui from overwriting text box on deletes
-                        RemoveBar(i);
-                    }
+                        removeIndex = index;
                 }
             }
 
-            ImGui.Separator();
-            ImGui.NextColumn();
-
             ImGui.PopID();
         }
+        ImGui.EndTable();
+        ImGui.PopStyleVar();
 
-        ImGui.Spacing();
-        ImGui.SameLine(textx);
-        if (ImGui.Button("+", textsize))
-            AddBar(new BarCfg { Editing = true });
-        ImGui.NextColumn();
-        ImGui.NextColumn();
-        if (ImGui.Button("Import", textsize))
-            ImportBar(ImGuiEx.TryGetClipboardText());
-        if (ImGui.IsItemHovered())
+        if (removeIndex >= 0)
         {
-            ImGui.SetTooltip("Import a bar from the clipboard, or import a single shortcut as a new bar.\n" +
-                             "Right click will add a demo bar that showcases various features.");
-
-            if (ImGui.IsMouseReleased(ImGuiMouseButton.Right))
-                AddDemoBar();
+            ImGui.ClearWindowFocus();
+            RemoveBar(removeIndex);
         }
+        else if (moveIndex >= 0)
+            ShiftBar(moveIndex, moveDown);
+    }
 
-        ImGui.Columns(1);
+    private static void DrawBarCondition(BarCfg bar)
+    {
+        var conditions = QoLBar.Config.CndSetCfgs;
+        var preview = bar.ConditionSet >= 0 && bar.ConditionSet < conditions.Count
+            ? $"[{bar.ConditionSet + 1}] {conditions[bar.ConditionSet].Name}"
+            : "None";
+
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.BeginCombo("##Condition", preview))
+        {
+            if (ImGui.Selectable("None", bar.ConditionSet == -1))
+            {
+                bar.ConditionSet = -1;
+                QoLBar.Config.Save();
+            }
+            for (var index = 0; index < conditions.Count; index++)
+            {
+                if (ImGui.Selectable($"[{index + 1}] {conditions[index].Name}", index == bar.ConditionSet))
+                {
+                    bar.ConditionSet = index;
+                    QoLBar.Config.Save();
+                }
+            }
+            ImGui.EndCombo();
+        }
+        ImGuiEx.SetItemTooltip("Show this bar only when its condition set is met.");
     }
 
     private void DrawSettingsMenu()
@@ -247,6 +304,7 @@ public class PluginUI : IDisposable
         var halfWidth = ImGui.GetWindowWidth() / 2;
         var thirdWidth = ImGui.GetWindowWidth() / 3;
         var quarterWidth = ImGui.GetWindowWidth() / 4;
+        MenuTheme.Section("General");
         if (ImGui.Checkbox("Export on Delete", ref QoLBar.Config.ExportOnDelete))
             QoLBar.Config.Save();
         ImGui.SameLine(halfWidth);
@@ -285,8 +343,7 @@ public class PluginUI : IDisposable
         ImGuiEx.SetItemTooltip("Number of minutes since the last save to perform a backup. Set to 0 to disable.");
 
         ImGui.Spacing();
-        ImGui.Spacing();
-        ImGui.TextUnformatted("Pie Settings");
+        MenuTheme.Section("Pie menu");
         ImGui.SetNextItemWidth(quarterWidth);
         if (ImGui.DragInt("Opacity", ref QoLBar.Config.PieOpacity, 0.2f, 0, 255))
             QoLBar.Config.Save();
@@ -332,12 +389,8 @@ public class PluginUI : IDisposable
         ImGui.SameLine(halfWidth);
         if (QoLBar.Config.PiesReturnMouse && ImGui.Checkbox("Recorrect Old Mouse Position", ref QoLBar.Config.PiesReadjustMouse))
             QoLBar.Config.Save();
-        ImGui.SameLine();
-
         ImGui.Spacing();
-        ImGui.Spacing();
-        ImGui.Spacing();
-        ImGui.TextUnformatted("Opt out of Dalamud settings for hiding UI");
+        MenuTheme.Section("Keep bars visible when Dalamud hides its UI");
         if (ImGui.Checkbox("Game UI Toggled", ref QoLBar.Config.OptOutGameUIOffHide))
         {
             QoLBar.Config.Save();
@@ -357,8 +410,7 @@ public class PluginUI : IDisposable
         }
 
         ImGui.Spacing();
-        ImGui.Spacing();
-        ImGui.TextUnformatted("Temporary settings, ENABLE AT OWN RISK");
+        MenuTheme.Section("Import and export");
         ImGui.Checkbox("Allow importing conditions", ref Importing.allowImportConditions);
         ImGui.SameLine(halfWidth);
         ImGui.Checkbox("Allow importing hotkeys", ref Importing.allowImportHotkeys);
@@ -370,63 +422,70 @@ public class PluginUI : IDisposable
     {
         var path = QoLBar.Config.GetPluginBackupPath();
         var configFile = Configuration.ConfigFile;
-
-        if (ImGui.Button("Open Folder"))
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = path,
-                UseShellExecute = true
-            });
-        ImGui.SameLine();
-        if (ImGui.Button("Create Backup"))
+        var hasDirectory = Directory.Exists(path);
+        MenuTheme.PushAccentButton();
+        var create = ImGui.Button("Create backup");
+        ImGui.PopStyleColor();
+        if (create)
             BackupFile(configFile);
 
-        ImGui.Separator();
-        ImGui.Columns(3, "QoLBarBackups", false);
-        if (!string.IsNullOrEmpty(path))
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!hasDirectory);
+        if (ImGui.Button("Open folder"))
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        ImGui.EndDisabled();
+
+        ImGui.Spacing();
+        var files = hasDirectory ? new DirectoryInfo(path).GetFiles("*.json") : Array.Empty<FileInfo>();
+        if (files.Length == 0)
         {
-            var i = 0;
-            var directory = new DirectoryInfo(path);
-            foreach (var file in directory.GetFiles())
-            {
-                if (file.Extension == ".json")
-                {
-                    ImGui.PushID(i);
-
-                    ImGui.TextUnformatted(file.Name);
-                    ImGui.NextColumn();
-                    ImGui.TextUnformatted(file.LastWriteTime.ToString());
-                    ImGui.NextColumn();
-                    ImGui.SmallButton("Load");
-                    if (ImGui.IsItemHovered())
-                    {
-                        ImGui.SetTooltip($"Double click this button to overwrite and\n" +
-                                         $"reload the current config with {file.Name}");
-
-                        if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
-                            QoLBar.Config.LoadConfig(file);
-                    }
-
-                    ImGui.SameLine();
-                    if (ImGui.SmallButton("Delete"))
-                        ConfigEditorUI.DisplayRightClickDeleteMessage("Double right click to delete!");
-                    if (ImGui.IsItemHovered())
-                    {
-                        ImGui.SetTooltip($"Double right click this button to delete {file.Name}");
-
-                        if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Right))
-                            DeleteFile(file);
-                    }
-
-                    ImGui.Separator();
-                    ImGui.NextColumn();
-
-                    ImGui.PopID();
-                    i++;
-                }
-            }
+            ImGui.TextDisabled("No backups yet.");
+            return;
         }
-        ImGui.Columns(1);
+
+        Array.Sort(files, (left, right) => right.LastWriteTime.CompareTo(left.LastWriteTime));
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(8, 6) * ImGuiHelpers.GlobalScale);
+        if (ImGui.BeginTable("QoLBarBackups", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH))
+        {
+            ImGui.TableSetupColumn("Backup", ImGuiTableColumnFlags.WidthStretch, 1.3f);
+            ImGui.TableSetupColumn("Modified", ImGuiTableColumnFlags.WidthStretch, 1);
+            var style = ImGui.GetStyle();
+            var actionsWidth = ImGui.CalcTextSize("LoadDelete").X + style.FramePadding.X * 4 + style.ItemSpacing.X;
+            ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, actionsWidth);
+            ImGui.TableHeadersRow();
+
+            foreach (var file in files)
+            {
+                ImGui.PushID(file.Name);
+                ImGui.TableNextRow();
+                ImGui.TableSetColumnIndex(0);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted(file.Name);
+                ImGui.TableSetColumnIndex(1);
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted(file.LastWriteTime.ToString("g"));
+                ImGui.TableSetColumnIndex(2);
+                ImGui.Button("Load");
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.SetTooltip($"Double click to replace the current configuration with {file.Name}.");
+                    if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+                        QoLBar.Config.LoadConfig(file);
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Delete"))
+                    ConfigEditorUI.DisplayRightClickDeleteMessage("Double right click to delete!");
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.SetTooltip($"Double right click to delete {file.Name}.");
+                    if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Right))
+                        DeleteFile(file);
+                }
+                ImGui.PopID();
+            }
+            ImGui.EndTable();
+        }
+        ImGui.PopStyleVar();
     }
 
     private string debug_SerializedImport = string.Empty;
