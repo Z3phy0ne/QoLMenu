@@ -306,6 +306,8 @@ public static class ConfigEditorUI
         ImGui.SameLine(ImGui.GetWindowWidth() / 2);
         if (ImGui.Checkbox("No Background", ref sh.Config.CategoryNoBackground))
             QoLBar.Config.Save();
+
+        EditMenuColor(ref sh.Config.MenuColor, sh.ParentMenuColor, MenuTheme.CategoryBackground);
     }
 
     public static void EditShortcutIconOptions(ShortcutUI sh)
@@ -506,6 +508,31 @@ public static class ConfigEditorUI
 
         if (ImGui.Checkbox("No Background", ref bar.Config.NoBackground))
             QoLBar.Config.Save();
+
+        EditMenuColor(ref bar.Config.MenuColor, null, MenuTheme.BarBackground);
+    }
+
+    private static void EditMenuColor(ref uint? customColor, uint? inheritedColor, Vector4 defaultColor)
+    {
+        var current = customColor ?? inheritedColor;
+        var preview = current is uint color ? ImGui.ColorConvertU32ToFloat4(color) : defaultColor;
+        var rgb = new Vector3(preview.X, preview.Y, preview.Z);
+        ImGui.SetNextItemWidth(MathF.Min(ImGui.GetContentRegionAvail().X * 0.48f, 160 * ImGuiHelpers.GlobalScale));
+        if (ImGui.ColorEdit3("Menu Color", ref rgb, ImGuiColorEditFlags.NoDragDrop))
+        {
+            customColor = ImGui.ColorConvertFloat4ToU32(new Vector4(rgb, 1));
+            QoLBar.Config.Save();
+        }
+        ImGuiEx.SetItemTooltip("Color of this menu on the bar and in Pie mode.");
+
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!customColor.HasValue);
+        if (ImGui.SmallButton("Reset##MenuColor"))
+        {
+            customColor = null;
+            QoLBar.Config.Save();
+        }
+        ImGui.EndDisabled();
     }
 
     public static void DisplayRightClickDeleteMessage(string text = "Right click to delete!") =>

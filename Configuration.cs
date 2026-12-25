@@ -13,6 +13,7 @@ namespace QoLBar;
 public class BarCfg
 {
     [JsonProperty("pI")] public Guid? PieId;
+    [JsonProperty("mc")] public uint? MenuColor;
 
     public enum BarDock
     {
@@ -60,6 +61,7 @@ public class BarCfg
 public class ShCfg
 {
     [JsonProperty("pL")] public Guid? PieLinkId;
+    [JsonProperty("mc")] public uint? MenuColor;
 
     public enum ShortcutType
     {

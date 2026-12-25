@@ -280,7 +280,12 @@ public class BarUI : IDisposable
 
             SetPosition();
             ImGui.SetNextWindowSize(barSize);
+            var hasCustomColor = Config.MenuColor is uint;
+            if (Config.MenuColor is uint background)
+                ImGui.PushStyleColor(ImGuiCol.WindowBg, MenuTheme.CustomBackground(background, MenuTheme.BarBackground.W));
             ImGui.Begin($"QoLBar##{ID}", WindowFlags);
+            if (hasCustomColor)
+                ImGui.PopStyleColor();
 
             QoLBar.Font.Push();
 

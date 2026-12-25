@@ -10,6 +10,8 @@ internal static class MenuTheme
     internal static readonly Vector4 AccentText = Color(0xD5C5FF);
     internal static readonly Vector4 MutedText = Color(0xAEADC5);
     internal static readonly Vector4 Panel = Color(0x17192B);
+    internal static readonly Vector4 BarBackground = Color(0x111321, 0.97f);
+    internal static readonly Vector4 CategoryBackground = Color(0x1B1D30, 0.99f);
     internal static readonly Vector4 AccentButton = Color(0x513E83);
     internal static readonly Vector4 AccentHover = Color(0x6952A5);
     internal static readonly Vector4 AccentActive = Color(0x795EBD);
@@ -19,9 +21,9 @@ internal static class MenuTheme
     [
         (ImGuiCol.Text, Color(0xF1EFFA)),
         (ImGuiCol.TextDisabled, MutedText),
-        (ImGuiCol.WindowBg, Color(0x111321, 0.97f)),
+        (ImGuiCol.WindowBg, BarBackground),
         (ImGuiCol.ChildBg, Vector4.Zero),
-        (ImGuiCol.PopupBg, Color(0x1B1D30, 0.99f)),
+        (ImGuiCol.PopupBg, CategoryBackground),
         (ImGuiCol.Border, Color(0x393650)),
         (ImGuiCol.BorderShadow, Vector4.Zero),
         (ImGuiCol.TitleBg, Color(0x111321)),
@@ -92,8 +94,22 @@ internal static class MenuTheme
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, AccentActive);
     }
 
-    internal static uint PieFill(int alpha, bool selected) =>
-        ImGui.ColorConvertFloat4ToU32(selected ? Color(0x5C498D, alpha / 255f) : Color(0x1F2239, alpha / 255f));
+    internal static Vector4 CustomBackground(uint color, float alpha, float highlight = 0)
+    {
+        var tint = ImGui.ColorConvertU32ToFloat4(color);
+        tint = Vector4.Lerp(tint, Vector4.One, highlight);
+        tint.W = alpha;
+        return tint;
+    }
+
+    internal static uint PieFill(int alpha, bool selected, uint? menuColor)
+    {
+        var opacity = alpha / 255f;
+        var fill = menuColor is uint color
+            ? CustomBackground(color, opacity, selected ? 0.22f : 0)
+            : Color(selected ? 0x5C498Du : 0x1F2239u, opacity);
+        return ImGui.ColorConvertFloat4ToU32(fill);
+    }
 
     private static Vector4 Color(uint rgb, float alpha = 1) =>
         new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, alpha);

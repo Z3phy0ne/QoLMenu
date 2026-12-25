@@ -44,6 +44,10 @@ The mode of a shortcut can be changed so that the command is executed differentl
 ### Bar Dock / Alignment
 The dock and alignment of a bar will determine the side of the game window that the bar will position itself relative to. If you want to place a bar outside of the game, you can do so by using the `Undocked` option. This will let you drag the bar out of the game window (assuming the Dalamud option is enabled) and will change the position to be relative to the top left corner of your monitor.
 
+### Menu colors
+
+In the **Style** tab for a bar or the **Category** tab for a shortcut, change **Menu Color**. The color follows the menu into its Pie view. Categories inherit their parent menu color until you set a different one. **Reset** restores the inherited color or the default theme.
+
 ### Pies
 By adding a hotkey to a bar, you can bring it up as a pie. Note that a bar can be hidden through `/qolmenuvisible` and its hotkey will still work.
 

@@ -115,8 +115,7 @@ public static class PieUI
         var wheelLevel = ringPosition < 0 || ringPosition >= page.Rings.Count ? -1 : (int)ringPosition;
         var wheel = held && wheelLevel >= 0 ? ImGui.GetIO().MouseWheel : 0;
         var opacity = Math.Clamp(config.PieOpacity, 0, 255);
-        var color = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(opacity, false);
-        var hoverColor = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(Math.Min(opacity * 17 / 10, 255), true);
+        var hoverOpacity = Math.Min(opacity * 17 / 10, 255);
 
         ShortcutUI hoveredShortcut = null;
         var hoveredAngle = 0f;
@@ -150,6 +149,9 @@ public static class PieUI
             var startAngle = angle - slice * (entries.Length - 1) / 2;
             var inner = ImGuiPie.InnerRadius + level * thickness;
             var canOpenCategory = level < MaxLevels - 1;
+            var menuColor = ring.Opener?.CategoryMenuColor ?? page.Bar.Config.MenuColor;
+            var color = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(opacity, false, menuColor);
+            var hoverColor = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(hoverOpacity, true, menuColor);
             var hovered = ImGuiPie.DrawRing(center, inner, inner + thickness, startAngle, slice, entries.Length,
                 level == hoveredLevel, mouseOverVisibleRing, openCategoryIndex, color, hoverColor,
                 index => IsLink(entries[index]) || (canOpenCategory && IsCategory(entries[index])),

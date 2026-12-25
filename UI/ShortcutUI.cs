@@ -29,6 +29,8 @@ public class ShortcutUI : IDisposable
     public readonly BarUI parentBar;
     public readonly ShortcutUI parent;
     public readonly List<ShortcutUI> children = new();
+    internal uint? ParentMenuColor => parent?.CategoryMenuColor ?? parentBar.Config.MenuColor;
+    internal uint? CategoryMenuColor => Config.MenuColor ?? ParentMenuColor;
     public bool activated = false;
     private bool isHovered;
     private bool isCategoryHovered = false;
@@ -204,6 +206,14 @@ public class ShortcutUI : IDisposable
                     size.X = Math.Max(size.X - size.Y, 1);
             }
 
+            var buttonColor = inCategory ? null : parentBar.Config.MenuColor;
+            if (buttonColor is uint accent && !spacer)
+            {
+                ImGui.PushStyleColor(ImGuiCol.Button, MenuTheme.CustomBackground(accent, 0.93f, 0.06f));
+                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, MenuTheme.CustomBackground(accent, 1, 0.22f));
+                ImGui.PushStyleColor(ImGuiCol.ButtonActive, MenuTheme.CustomBackground(accent, 1, 0.32f));
+            }
+
             if (spacer)
             {
                 ImGui.PushStyleColor(ImGuiCol.Button, 0);
@@ -220,6 +230,8 @@ public class ShortcutUI : IDisposable
                 ImGui.PopStyleColor(3);
                 clicked = false;
             }
+            else if (buttonColor.HasValue)
+                ImGui.PopStyleColor(3);
         }
 
         if (useIcon)
@@ -340,7 +352,14 @@ public class ShortcutUI : IDisposable
             _fuckImGui = false;
         }
 
-        if (!ImGui.BeginPopup("ShortcutCategory", (Config.CategoryNoBackground ? ImGuiWindowFlags.NoBackground : ImGuiWindowFlags.None) | ImGuiWindowFlags.NoMove))
+        var menuColor = CategoryMenuColor;
+        if (menuColor is uint background)
+            ImGui.PushStyleColor(ImGuiCol.PopupBg, MenuTheme.CustomBackground(background, MenuTheme.CategoryBackground.W));
+        var flags = (Config.CategoryNoBackground ? ImGuiWindowFlags.NoBackground : ImGuiWindowFlags.None) | ImGuiWindowFlags.NoMove;
+        var open = ImGui.BeginPopup("ShortcutCategory", flags);
+        if (menuColor.HasValue)
+            ImGui.PopStyleColor();
+        if (!open)
         {
             wasCategoryHovered = false;
             return;
