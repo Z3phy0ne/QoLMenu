@@ -465,7 +465,7 @@ public static class ImGuiPie
     public const float InnerRadius = 30f;
 
     public static int DrawRing(Vector2 center, float innerRadius, float outerRadius, float startAngle,
-        float slice, int count, bool hitTest, bool insideRing, int openCategoryIndex,
+        float slice, int count, float mouseAngle, bool hitTest, bool insideRing, int openCategoryIndex,
         uint color, uint hoverColor, Func<int, bool> isNavigation, Action<int, Vector2, bool, float> drawItem,
         out int angularIndex)
     {
@@ -474,8 +474,6 @@ public static class ImGuiPie
             return -1;
 
         var drawList = ImGui.GetWindowDrawList();
-        var mouseOffset = ImGui.GetMousePos() - center;
-        var mouseAngle = MathF.Atan2(mouseOffset.Y, mouseOffset.X);
         var padding = ImGui.GetStyle().ItemInnerSpacing.X;
         var innerGap = slice * padding / (2 * innerRadius);
         var outerGap = slice * padding / (2 * outerRadius);

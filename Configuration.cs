@@ -14,6 +14,8 @@ public class BarCfg
 {
     [JsonProperty("pI")] public Guid? PieId;
     [JsonProperty("mc")] public uint? MenuColor;
+    [JsonProperty("ba")] public MenuAnimation BarAnimation;
+    [JsonProperty("pa")] public MenuAnimation PieAnimation;
 
     public enum BarDock
     {

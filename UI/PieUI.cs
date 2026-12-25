@@ -42,11 +42,19 @@ public static class PieUI
         }
     }
 
-    private sealed class Page(BarUI bar)
+    private sealed class Page
     {
-        public readonly BarUI Bar = bar;
-        public readonly List<Ring> Rings = new() { new Ring(bar.children) };
+        public readonly BarUI Bar;
+        public readonly List<Ring> Rings;
+        public MenuEntrance Entrance;
         public bool BackPressed;
+
+        public Page(BarUI bar)
+        {
+            Bar = bar;
+            Rings = new() { new Ring(bar.children) };
+            Entrance.Start(bar.Config.PieAnimation);
+        }
     }
 
     public static bool enabled;
@@ -81,6 +89,7 @@ public static class PieUI
         {
             pages.RemoveAt(pages.Count - 1);
             CloseRings(pages[^1], 1);
+            pages[^1].Entrance.Start(pages[^1].Bar.Config.PieAnimation);
             CenterMouse();
         }
 
@@ -104,7 +113,11 @@ public static class PieUI
         var config = QoLBar.Config;
         var page = pages[^1];
         var mouse = ImGui.GetMousePos();
-        var mouseRadius = Vector2.Distance(mouse, center);
+        var entrance = page.Entrance.Current();
+        var menuMouse = entrance.ToMenuPosition(mouse, center);
+        var mouseOffset = menuMouse - center;
+        var mouseRadius = mouseOffset.Length();
+        var mouseAngle = MathF.Atan2(mouseOffset.Y, mouseOffset.X);
         var thickness = MathF.Max(1f, 50f * ImGuiHelpers.GlobalScale * page.Bar.Config.Scale);
         var ringPosition = (mouseRadius - ImGuiPie.InnerRadius) / thickness;
         if (ringPosition < 0)
@@ -153,7 +166,7 @@ public static class PieUI
             var color = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(opacity, false, menuColor);
             var hoverColor = page.Bar.Config.NoBackground ? 0 : MenuTheme.PieFill(hoverOpacity, true, menuColor);
             var hovered = ImGuiPie.DrawRing(center, inner, inner + thickness, startAngle, slice, entries.Length,
-                level == hoveredLevel, mouseOverVisibleRing, openCategoryIndex, color, hoverColor,
+                mouseAngle, level == hoveredLevel, mouseOverVisibleRing, openCategoryIndex, color, hoverColor,
                 index => IsLink(entries[index]) || (canOpenCategory && IsCategory(entries[index])),
                 (index, position, selected, emphasis) => DrawShortcut(entries[index], emphasis)(position, selected),
                 out var angularIndex);
@@ -172,8 +185,9 @@ public static class PieUI
             }
         }
 
-        var backHovered = pages.Count > 1 && DrawBackButton();
+        var backHovered = pages.Count > 1 && DrawBackButton(menuMouse);
         drawList.PopClipRect();
+        entrance.Apply(drawList, center);
 
         if (!held)
         {
@@ -194,6 +208,7 @@ public static class PieUI
             {
                 pages.RemoveAt(pages.Count - 1);
                 CloseRings(pages[^1], 1);
+                pages[^1].Entrance.Start(pages[^1].Bar.Config.PieAnimation);
                 CenterMouse();
                 return;
             }
@@ -257,9 +272,9 @@ public static class PieUI
     private static bool IsCategory(ShortcutUI shortcut) =>
         shortcut.Config.Type == ShortcutType.Category && shortcut.Config.Mode == ShortcutMode.Default;
 
-    private static bool DrawBackButton()
+    private static bool DrawBackButton(Vector2 mouse)
     {
-        var hovered = Vector2.DistanceSquared(ImGui.GetMousePos(), center) < ImGuiPie.InnerRadius * ImGuiPie.InnerRadius;
+        var hovered = Vector2.DistanceSquared(mouse, center) < ImGuiPie.InnerRadius * ImGuiPie.InnerRadius;
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddCircleFilled(center, ImGuiPie.InnerRadius - 2,
             ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button));

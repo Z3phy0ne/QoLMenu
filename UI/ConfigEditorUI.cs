@@ -510,6 +510,21 @@ public static class ConfigEditorUI
             QoLBar.Config.Save();
 
         EditMenuColor(ref bar.Config.MenuColor, null, MenuTheme.BarBackground);
+        EditMenuAnimation("Bar Animation", ref bar.Config.BarAnimation);
+        EditMenuAnimation("Pie Animation", ref bar.Config.PieAnimation);
+    }
+
+    private static readonly string[] AnimationNames = ["None", "Fade", "Rise", "Slide", "Zoom", "Pop"];
+
+    private static void EditMenuAnimation(string label, ref MenuAnimation animation)
+    {
+        var selected = Math.Clamp((int)animation, 0, AnimationNames.Length - 1);
+        ImGui.SetNextItemWidth(MathF.Min(ImGui.GetContentRegionAvail().X * 0.48f, 160 * ImGuiHelpers.GlobalScale));
+        if (ImGui.Combo(label, ref selected, AnimationNames, AnimationNames.Length))
+        {
+            animation = (MenuAnimation)selected;
+            QoLBar.Config.Save();
+        }
     }
 
     private static void EditMenuColor(ref uint? customColor, uint? inheritedColor, Vector4 defaultColor)

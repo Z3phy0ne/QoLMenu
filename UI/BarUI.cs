@@ -62,6 +62,9 @@ public class BarUI : IDisposable
 
     private Vector2 barSize = new(200, 38);
     private Vector2 barPos;
+    private MenuEntrance entrance;
+    private bool wasOpeningVisible;
+    private int lastOpeningFrame = -1;
     private Vector2 piv = Vector2.Zero;
     private Vector2 hidePos = Vector2.Zero;
     private Vector2 revealPos = Vector2.Zero;
@@ -262,7 +265,11 @@ public class BarUI : IDisposable
     {
         CheckGameResolution();
 
-        if (!IsVisible || !ImGuiEx.SetBoolOnGameFocus(ref _displayOutsideMain)) return;
+        if (!IsVisible || !ImGuiEx.SetBoolOnGameFocus(ref _displayOutsideMain))
+        {
+            wasOpeningVisible = false;
+            return;
+        }
 
         if (IsDocked || Config.Visibility == BarVisibility.Immediate)
         {
@@ -271,6 +278,13 @@ public class BarUI : IDisposable
         }
         else
             Reveal();
+
+        var frame = ImGui.GetFrameCount();
+        var openingVisible = _reveal || (IsDocked && !_firstframe && barPos != GetHidePosition());
+        if (openingVisible && (!wasOpeningVisible || frame != lastOpeningFrame + 1))
+            entrance.Start(Config.BarAnimation);
+        wasOpeningVisible = openingVisible;
+        lastOpeningFrame = frame;
 
         if (!IsDocked && !_firstframe && !_reveal && !_lastReveal) { WasActivated = false; return; } // TODO: possibly make this look better
 
@@ -315,6 +329,8 @@ public class BarUI : IDisposable
 
             QoLBar.Font.Pop();
 
+            if (openingVisible)
+                entrance.Current().ApplyWindow();
             ImGui.End();
 
             ImGui.PopStyleVar();

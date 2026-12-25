@@ -342,6 +342,7 @@ public class ShortcutUI : IDisposable
 
     // Bandaid until ImGui fucks off
     private bool _fuckImGui = false;
+    private MenuEntrance categoryEntrance;
     private void DrawCategory()
     {
         //parentBar.SetCategoryPosition(ImGuiCond.Appearing);
@@ -368,7 +369,10 @@ public class ShortcutUI : IDisposable
         ImGuiEx.PushFontSize(QoLBar.DefaultFontSize * Config.CategoryScale);
 
         if (ImGui.IsWindowAppearing())
+        {
             _fuckImGui = true;
+            categoryEntrance.Start(parentBar.Config.BarAnimation);
+        }
 
         parentBar.Reveal();
 
@@ -429,6 +433,7 @@ public class ShortcutUI : IDisposable
 
         ImGuiEx.PopFontSize();
 
+        categoryEntrance.Current().ApplyWindow();
         ImGui.EndPopup();
     }
 
