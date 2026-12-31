@@ -71,12 +71,17 @@ public class PluginUI : IDisposable
             DrawPluginConfig();
 
         PieUI.Draw();
+        MenuPalette.Draw();
+        MenuIntegration.Draw();
         ImGuiEx.DoSlider();
+        menuEditor.Commit();
     }
 
-    private enum ConfigPage { Bars, Conditions, Backups, Settings, Debug }
+    private enum ConfigPage { Bars, Editor, Conditions, Workspaces, Transfer, Backups, Settings, Debug }
+    private readonly MenuEditor menuEditor = new();
+    internal MenuEditor Editor => menuEditor;
 
-    private static readonly string[] PageNames = ["Bars", "Conditions", "Backups", "Settings", "Debug"];
+    private static readonly string[] PageNames = ["Bars", "Editor", "Conditions", "Workspaces", "Transfer", "Backups", "Settings", "Debug"];
     private ConfigPage configPage;
 
     private void DrawPluginConfig()
@@ -135,7 +140,10 @@ public class PluginUI : IDisposable
                 switch (configPage)
                 {
                     case ConfigPage.Bars: DrawBarManager(); break;
+                    case ConfigPage.Editor: menuEditor.Draw(); break;
                     case ConfigPage.Conditions: ConditionSetUI.Draw(); break;
+                    case ConfigPage.Workspaces: MenuContext.Draw(); break;
+                    case ConfigPage.Transfer: MenuTransfer.Draw(); break;
                     case ConfigPage.Backups: DrawBackupManager(); break;
                     case ConfigPage.Settings: DrawSettingsMenu(); break;
                     case ConfigPage.Debug: DrawDebugMenu(); break;
@@ -199,16 +207,20 @@ public class PluginUI : IDisposable
             var bar = bars[index];
             ImGui.TableNextRow();
             ImGui.TableSetColumnIndex(0);
+            ImGui.BeginDisabled(bar.Config.LockedForEditing);
             ImGui.SetNextItemWidth(-1);
             if (ImGui.InputTextWithHint("##Name", $"Bar {index + 1}", ref bar.Config.Name, 32))
                 QoLBar.Config.Save();
 
             ImGui.TableSetColumnIndex(1);
             DrawBarCondition(bar.Config);
+            ImGui.EndDisabled();
 
             ImGui.TableSetColumnIndex(2);
+            ImGui.BeginDisabled(bar.Config.LockedForEditing);
             if (ImGui.Button("Edit"))
                 ImGui.OpenPopup($"BarConfig##{index}");
+            ImGui.EndDisabled();
             bar.DrawConfig();
             ImGui.SameLine();
             if (ImGui.Button(bar.IsHidden ? "Show" : "Hide"))
@@ -305,6 +317,42 @@ public class PluginUI : IDisposable
         var thirdWidth = ImGui.GetWindowWidth() / 3;
         var quarterWidth = ImGui.GetWindowWidth() / 4;
         MenuTheme.Section("General");
+        MenuPalette.DrawSettings();
+        if (ImGui.Checkbox("Reduced motion", ref QoLBar.Config.ReducedMotion))
+            QoLBar.Config.Save();
+        if (ImGui.Checkbox("Enable controller selection for Pie", ref QoLBar.Config.PieController))
+            QoLBar.Config.Save();
+        if (QoLBar.Config.PieController)
+        {
+            var selected = bars.Find(bar => bar.Config.PieId == QoLBar.Config.PieControllerBar);
+            if (ImGui.BeginCombo("Controller opener (L3 + R3)", selected == null ? "None" : MenuLibrary.Label(selected.Config)))
+            {
+                if (ImGui.Selectable("None", selected == null))
+                {
+                    QoLBar.Config.PieControllerBar = null;
+                    QoLBar.Config.Save();
+                }
+                foreach (var bar in bars)
+                {
+                    ImGui.PushID(bar.Config.PieId.ToString());
+                    if (ImGui.Selectable(MenuLibrary.Label(bar.Config), selected == bar))
+                    {
+                        QoLBar.Config.PieControllerBar = bar.Config.PieId;
+                        QoLBar.Config.Save();
+                    }
+                    ImGui.PopID();
+                }
+                ImGui.EndCombo();
+            }
+        }
+        if (ImGui.Checkbox("Larger Pie targets", ref QoLBar.Config.LargerPieTargets))
+            QoLBar.Config.Save();
+        if (ImGui.Checkbox("Show Pie selection marker", ref QoLBar.Config.PieSelectionMarker))
+            QoLBar.Config.Save();
+        if (ImGui.Checkbox("High-contrast Pie outline", ref QoLBar.Config.HighContrastPie))
+            QoLBar.Config.Save();
+        if (ImGui.SliderFloat("Pie outline width", ref QoLBar.Config.PieOutlineWidth, 1, 7, "%.1f"))
+            QoLBar.Config.Save();
         if (ImGui.Checkbox("Export on Delete", ref QoLBar.Config.ExportOnDelete))
             QoLBar.Config.Save();
         ImGui.SameLine(halfWidth);
@@ -578,12 +626,14 @@ public class PluginUI : IDisposable
         if (bar.PieId.HasValue && QoLBar.Config.BarCfgs.Exists(existing => existing.PieId == bar.PieId))
             bar.PieId = Guid.NewGuid();
         QoLBar.Config.BarCfgs.Add(bar);
+        MenuLibrary.EnsureIds(QoLBar.Config.BarCfgs);
         bars.Add(new BarUI(bars.Count));
         QoLBar.Config.Save();
     }
 
     private void RemoveBar(int i)
     {
+        if (bars[i].Config.LockedForEditing) return;
         if (QoLBar.Config.ExportOnDelete)
             ImGui.SetClipboardText(Importing.ExportBar(QoLBar.Config.BarCfgs[i], false));
 
@@ -596,6 +646,7 @@ public class PluginUI : IDisposable
 
     private void ShiftBar(int i, bool increment)
     {
+        if (bars[i].Config.LockedForEditing) return;
         if (!increment ? i > 0 : i < (bars.Count - 1))
         {
             var j = (increment ? i + 1 : i - 1);

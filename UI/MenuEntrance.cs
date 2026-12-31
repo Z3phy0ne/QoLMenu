@@ -19,19 +19,20 @@ internal struct MenuEntrance
 {
     private MenuAnimation animation;
     private double startedAt;
+    private double duration;
 
-    internal void Start(MenuAnimation style)
+    internal void Start(MenuAnimation style, float seconds)
     {
         animation = style;
+        duration = float.IsFinite(seconds) && seconds > 0 ? Math.Clamp(seconds, 0.08f, 0.8f) : style == MenuAnimation.Pop ? 0.30 : 0.22;
         startedAt = ImGui.GetTime();
     }
 
     internal readonly EntranceFrame Current()
     {
-        if (animation == MenuAnimation.None)
+        if (animation == MenuAnimation.None || QoLBar.Config.ReducedMotion)
             return EntranceFrame.Rest;
 
-        var duration = animation == MenuAnimation.Pop ? 0.30 : 0.22;
         var progress = (float)Math.Clamp((ImGui.GetTime() - startedAt) / duration, 0, 1);
         return Sample(animation, progress, ImGuiHelpers.GlobalScale);
     }
@@ -79,12 +80,12 @@ internal readonly record struct EntranceFrame(float Opacity, float Scale, Vector
     }
 
     internal void Apply(ImDrawListPtr drawList, Vector2 origin, bool moveClipRects = false,
-        Vector2 viewportMin = default, Vector2 viewportMax = default)
+        Vector2 viewportMin = default, Vector2 viewportMax = default, int firstVertex = 0)
     {
         if (this == Rest)
             return;
 
-        foreach (ref var vertex in drawList.VtxBuffer.AsSpan())
+        foreach (ref var vertex in drawList.VtxBuffer.AsSpan()[firstVertex..])
         {
             vertex.Pos = ToScreenPosition(vertex.Pos, origin);
             var alpha = (uint)((vertex.Col >> 24) * Opacity);

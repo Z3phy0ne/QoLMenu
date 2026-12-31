@@ -63,6 +63,7 @@ public class BarUI : IDisposable
     private Vector2 barSize = new(200, 38);
     private Vector2 barPos;
     private MenuEntrance entrance;
+    internal readonly StylePreview StylePreview = new();
     private bool wasOpeningVisible;
     private int lastOpeningFrame = -1;
     private Vector2 piv = Vector2.Zero;
@@ -132,7 +133,7 @@ public class BarUI : IDisposable
             children.Add(new ShortcutUI(this));
     }
 
-    public bool CheckConditionSet() => Config.ConditionSet < 0 || Config.ConditionSet >= QoLBar.Config.CndSetCfgs.Count || ConditionManager.CheckConditionSet(Config.ConditionSet);
+    public bool CheckConditionSet() => MenuContext.Allows(Config) && (Config.ConditionSet < 0 || Config.ConditionSet >= QoLBar.Config.CndSetCfgs.Count || ConditionManager.CheckConditionSet(Config.ConditionSet));
 
     public void SetupPivot()
     {
@@ -282,7 +283,7 @@ public class BarUI : IDisposable
         var frame = ImGui.GetFrameCount();
         var openingVisible = _reveal || (IsDocked && !_firstframe && barPos != GetHidePosition());
         if (openingVisible && (!wasOpeningVisible || frame != lastOpeningFrame + 1))
-            entrance.Start(Config.BarAnimation);
+            entrance.Start(Config.BarAnimation, Config.BarAnimationDuration);
         wasOpeningVisible = openingVisible;
         lastOpeningFrame = frame;
 
@@ -319,7 +320,7 @@ public class BarUI : IDisposable
             DrawShortcuts();
             DrawAdd();
 
-            CheckDrag();
+            if (!Config.LockedForEditing) CheckDrag();
 
             PluginUI.DrawExternalWindow(() => DrawConfig(), IsDocked);
 
@@ -454,14 +455,18 @@ public class BarUI : IDisposable
     {
         var cols = Config.Columns;
         var width = (float)Math.Round(Config.ButtonWidth * ImGuiHelpers.GlobalScale * Config.Scale);
+        var visibleIndex = 0;
         for (int i = 0; i < children.Count; i++)
         {
             var ui = children[i];
+            if (!ui.IsAvailable && !ui.Config.DimUnavailable)
+                continue;
             ImGui.PushID(ui.ID);
 
             ui.DrawShortcut(width);
 
-            if (cols <= 0 || i % cols != cols - 1)
+            visibleIndex++;
+            if (cols <= 0 || visibleIndex % cols != 0)
                 ImGui.SameLine();
 
             ImGui.PopID();
@@ -470,6 +475,7 @@ public class BarUI : IDisposable
 
     private void DrawAdd()
     {
+        if (Config.LockedForEditing) return;
         if (Config.Editing || children.Count < 1)
         {
             var height = ImGui.GetFontSize() + Style.FramePadding.Y * 2;
@@ -547,7 +553,7 @@ public class BarUI : IDisposable
 
     public void DrawConfig()
     {
-        if (ImGui.BeginPopup($"BarConfig##{ID}"))
+        if (!Config.LockedForEditing && ImGui.BeginPopup($"BarConfig##{ID}"))
         {
             Reveal();
 
@@ -633,13 +639,16 @@ public class BarUI : IDisposable
 
     public void AddShortcut(ShCfg sh)
     {
+        if (Config.LockedForEditing) return;
         Config.ShortcutList.Add(sh);
+        MenuLibrary.EnsureIds(QoLBar.Config.BarCfgs);
         children.Add(new ShortcutUI(this));
         QoLBar.Config.Save();
     }
 
     public void RemoveShortcut(int i)
     {
+        if (Config.LockedForEditing) return;
         if (QoLBar.Config.ExportOnDelete)
             ImGui.SetClipboardText(Importing.ExportShortcut(Config.ShortcutList[i], false));
 
@@ -652,6 +661,7 @@ public class BarUI : IDisposable
 
     public void ShiftShortcut(int i, bool increment)
     {
+        if (Config.LockedForEditing) return;
         if (!increment ? i > 0 : i < (children.Count - 1))
         {
             var j = (increment ? i + 1 : i - 1);

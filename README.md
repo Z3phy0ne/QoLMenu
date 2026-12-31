@@ -51,6 +51,33 @@ In the **Style** tab for a bar or the **Category** tab for a shortcut, change **
 ### Pies
 By adding a hotkey to a bar, you can bring it up as a pie. Note that a bar can be hidden through `/qolmenuvisible` and its hotkey will still work.
 
+In the bar's **Style** tab, preview the bar and Pie, replay their opening animations, set individual durations, and copy or save reusable styles. Pie geometry and label placement are configurable per bar. Scroll over a ring to rotate it. Enable rotation memory to reuse that ring's position when you reopen it during the session.
+
+Use the arrow keys to select and Enter to confirm. Escape goes back, and Backspace cancels a held Pie. To open Pie with a controller, enable controller selection and choose a bar for L3 + R3 in **Settings**. Use the left stick, the south face button to confirm, east to go back, and north to cancel.
+
+### Editor, search and workspaces
+
+Open **Editor** for the menu tree, drag and drop, duplication, batch color and name changes, undo/redo, and bar locking. The editor also shows shortcut conditions, diagnostics and integrations.
+
+Use `/qolmenufind` or assign the search hotkey in **Settings**. Search across nested categories by name, tags or aliases. Use the arrow keys and Enter to run a shortcut or open its category. Favorite and recent shortcuts are available from the same window.
+
+In **Workspaces**, group bars and select them manually or activate them using condition sets. Higher priority wins when multiple workspaces match. Workspaces can be limited to a character, and shared bars appear in every workspace.
+
+### Linked bundles and integrations
+
+In **Transfer**, copy a bar together with its Pie Link targets. Preview the clipboard before importing, optionally include hotkeys and exported condition sets, and choose existing destinations for individual links. This page also repairs missing links, saves templates, and restores a single bar as a copy from a backup.
+
+In **Editor**, use **Read GCC profiles** to create a category from a folder in the local Glamour Character Control configuration. These shortcuts run the existing `/gcc` command and are unavailable when GCC is unloaded. For a parameter prompt in any command shortcut, enter `{value}` in the command and optionally provide preset choices separated by `|`.
+
+Dalamud plugins can use the following IPC actions with their internal plugin name.
+
+| Channel | Arguments |
+| --- | --- |
+| `QoLMenu.PublishActions` | `string plugin, string json` |
+| `QoLMenu.WithdrawActions` | `string plugin` |
+
+The catalog is a JSON array, for example `[{"Name":"Open Example","Command":"/example"}]`. Users choose which published actions to add to their bars. Publish again on `QoLMenu.Initialized` and withdraw the catalog when unloading.
+
 ### Condition Sets
 By adding a condition set to a bar through the plugin config's `Bar Manager` tab, it will automatically hide or reveal depending on the current game state. These can be created through the `Condition Sets` tab.
 

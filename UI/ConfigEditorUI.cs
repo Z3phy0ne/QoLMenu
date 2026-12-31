@@ -509,9 +509,31 @@ public static class ConfigEditorUI
         if (ImGui.Checkbox("No Background", ref bar.Config.NoBackground))
             QoLBar.Config.Save();
 
+        MenuContext.DrawConditionResult(bar.Config.ConditionSet);
         EditMenuColor(ref bar.Config.MenuColor, null, MenuTheme.BarBackground);
         EditMenuAnimation("Bar Animation", ref bar.Config.BarAnimation);
         EditMenuAnimation("Pie Animation", ref bar.Config.PieAnimation);
+        if (ImGui.SliderFloat("Bar animation seconds", ref bar.Config.BarAnimationDuration, 0, 0.8f, "%.2f"))
+            QoLBar.Config.Save();
+        ImGuiEx.SetItemTooltip("Zero uses the default duration.");
+        if (ImGui.SliderFloat("Pie animation seconds", ref bar.Config.PieAnimationDuration, 0, 0.8f, "%.2f"))
+            QoLBar.Config.Save();
+        ImGuiEx.SetItemTooltip("Zero uses the default duration.");
+        var geometryChanged = ImGui.SliderFloat("Pie dead zone", ref bar.Config.PieDeadZone, 14f, 100f, "%.0f");
+        geometryChanged |= ImGui.SliderFloat("Pie ring width", ref bar.Config.PieRingWidth, 20f, 100f, "%.0f");
+        if (geometryChanged)
+            QoLBar.Config.Save();
+        if (ImGui.Checkbox("Remember Pie rotation", ref bar.Config.RememberPieRotation))
+            QoLBar.Config.Save();
+        if (ImGui.Checkbox("Run Pie shortcuts on click", ref bar.Config.PieClickToRun))
+            QoLBar.Config.Save();
+        var labels = (int)bar.Config.PieLabels;
+        if (ImGui.Combo("Pie labels", ref labels, "Always\0Selected only\0Outside the ring\0"))
+        {
+            bar.Config.PieLabels = (PieLabelMode)labels;
+            QoLBar.Config.Save();
+        }
+        bar.StylePreview.Draw(bar);
     }
 
     private static readonly string[] AnimationNames = ["None", "Fade", "Rise", "Slide", "Zoom", "Pop"];

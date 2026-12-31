@@ -467,7 +467,7 @@ public static class ImGuiPie
     public static int DrawRing(Vector2 center, float innerRadius, float outerRadius, float startAngle,
         float slice, int count, float mouseAngle, bool hitTest, bool insideRing, int openCategoryIndex,
         uint color, uint hoverColor, Func<int, bool> isNavigation, Action<int, Vector2, bool, float> drawItem,
-        out int angularIndex)
+        out int angularIndex, float outlineWidth = 2.5f, uint outlineColor = MenuTheme.PieOutline, bool marker = false)
     {
         angularIndex = -1;
         if (count == 0)
@@ -524,7 +524,9 @@ public static class ImGuiPie
                 var maxAngle = angle + slice / 2;
                 drawList.PathArcTo(center, outerRadius - padding, minAngle + outerGap, maxAngle - outerGap, segments);
                 drawList.PathArcTo(center, innerRadius + padding, maxAngle - innerGap, minAngle + innerGap, segments);
-                drawList.PathStroke(MenuTheme.PieOutline, ImDrawFlags.Closed, 2.5f);
+                drawList.PathStroke(outlineColor, ImDrawFlags.Closed, outlineWidth);
+                if (marker)
+                    drawList.AddCircleFilled(center + Polar(angle, innerRadius + padding + 6), 3f, outlineColor);
             }
 
             if (navigation)

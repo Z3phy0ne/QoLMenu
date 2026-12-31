@@ -345,6 +345,22 @@ public static class Importing
                 }
             }
 
+            if (!allowImportConditions)
+            {
+                if (imported.b2 != null)
+                    foreach (var entry in MenuLibrary.Walk(imported.b2, imported.b2.ShortcutList, string.Empty))
+                    {
+                        conditionRemoved |= entry.Item.ConditionSet >= 0;
+                        entry.Item.ConditionSet = -1;
+                    }
+                if (imported.s2 != null)
+                    foreach (var entry in MenuLibrary.Walk(null, new List<ShCfg> { imported.s2 }, string.Empty))
+                    {
+                        conditionRemoved |= entry.Item.ConditionSet >= 0;
+                        entry.Item.ConditionSet = -1;
+                    }
+            }
+
             var pieRemoved = false;
             var hotkeyRemoved = false;
             if (!allowImportHotkeys)

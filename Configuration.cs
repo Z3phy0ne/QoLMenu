@@ -13,9 +13,18 @@ namespace QoLBar;
 public class BarCfg
 {
     [JsonProperty("pI")] public Guid? PieId;
+    [JsonProperty("el")] public bool LockedForEditing;
+    [JsonProperty("shared")] public bool SharedAcrossWorkspaces;
     [JsonProperty("mc")] public uint? MenuColor;
     [JsonProperty("ba")] public MenuAnimation BarAnimation;
     [JsonProperty("pa")] public MenuAnimation PieAnimation;
+    [JsonProperty("bad")] public float BarAnimationDuration;
+    [JsonProperty("pad")] public float PieAnimationDuration;
+    [JsonProperty("pz")] [DefaultValue(30f)] public float PieDeadZone = 30;
+    [JsonProperty("pw")] [DefaultValue(50f)] public float PieRingWidth = 50;
+    [JsonProperty("pr")] public bool RememberPieRotation;
+    [JsonProperty("plm")] public PieLabelMode PieLabels;
+    [JsonProperty("pcf")] public bool PieClickToRun;
 
     public enum BarDock
     {
@@ -63,6 +72,13 @@ public class BarCfg
 public class ShCfg
 {
     [JsonProperty("pL")] public Guid? PieLinkId;
+    [JsonProperty("id")] public Guid Id;
+    [JsonProperty("tags")] public string SearchTags = string.Empty;
+    [JsonProperty("fav")] public bool Favorite;
+    [JsonProperty("rp")] public string RequiresPlugin = string.Empty;
+    [JsonProperty("pc")] public string ParameterChoices = string.Empty;
+    [JsonProperty("sc")] [DefaultValue(-1)] public int ConditionSet = -1;
+    [JsonProperty("sd")] public bool DimUnavailable;
     [JsonProperty("mc")] public uint? MenuColor;
 
     public enum ShortcutType
@@ -126,6 +142,18 @@ public class Configuration : IPluginConfiguration
 
     [Obsolete] public List<BarConfig> BarConfigs { internal get; set; }
     public List<BarCfg> BarCfgs = new();
+    public List<BarAppearance> AppearancePresets = new();
+    public bool ReducedMotion;
+    public bool PieController;
+    public Guid? PieControllerBar;
+    public bool LargerPieTargets;
+    public bool PieSelectionMarker;
+    public bool HighContrastPie;
+    public float PieOutlineWidth = 2.5f;
+    public List<BarWorkspace> Workspaces = new();
+    public List<Guid> RecentShortcuts = new();
+    public List<MenuTemplate> BarTemplates = new();
+    public int PaletteHotkey;
     [Obsolete] public List<DisplayConditionSet> ConditionSets { internal get; set; }
     public List<CndSetCfg> CndSetCfgs = new();
     public bool ExportOnDelete = true;
@@ -216,6 +244,7 @@ public class Configuration : IPluginConfiguration
         }
 #pragma warning restore CS0612 // Type or member is obsolete
 
+        MenuLibrary.EnsureIds(BarCfgs);
         if (BarCfgs.Count < 1)
             FirstStart = true;
     }

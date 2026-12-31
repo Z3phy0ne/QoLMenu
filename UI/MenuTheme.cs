@@ -111,6 +111,13 @@ internal static class MenuTheme
         return ImGui.ColorConvertFloat4ToU32(fill);
     }
 
+    internal static Vector4 ReadableText(uint fill, Vector4 fallback)
+    {
+        var bg = ImGui.ColorConvertU32ToFloat4(fill);
+        var brightness = bg.X * 0.2126f + bg.Y * 0.7152f + bg.Z * 0.0722f;
+        return bg.W >= 0.56f && brightness >= 0.64f ? Color(0x171323, fallback.W) : fallback;
+    }
+
     private static Vector4 Color(uint rgb, float alpha = 1) =>
         new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, alpha);
 

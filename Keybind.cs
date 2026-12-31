@@ -267,6 +267,17 @@ public static class Keybind
     {
         GetKeyStates();
         DoPieHotkeys();
+        if (!Disabled && QoLBar.Config.PaletteHotkey is var hotkey && hotkey != 0)
+        {
+            var key = GetBaseHotkey(hotkey);
+            if (IsHotkeyActivated(key, false) && (key | GetModifiers()) == hotkey)
+            {
+                MenuPalette.Open();
+                BlockGameKey(key);
+                hotkeys.Clear();
+                return;
+            }
+        }
         DoHotkeys();
     }
 
@@ -368,6 +379,7 @@ public static class Keybind
         {
             var config = sh.Config;
             var key = GetBaseHotkey(config.Hotkey);
+            if (key <= 0 || key >= keyStates.Length || !sh.IsAvailable) continue;
             var state = keyStates[key];
             var onUp = conflictingHotkeys.Contains(config.Hotkey);
             var activated = IsHotkeyActivated(key, onUp) && (!onUp || !state.wasShortHeld) && (key | modifiers) == config.Hotkey;

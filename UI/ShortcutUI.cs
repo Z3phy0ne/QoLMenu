@@ -29,6 +29,7 @@ public class ShortcutUI : IDisposable
     public readonly BarUI parentBar;
     public readonly ShortcutUI parent;
     public readonly List<ShortcutUI> children = new();
+    internal bool IsAvailable => (parent == null || parent.IsAvailable) && MenuContext.Meets(Config.ConditionSet) && MenuIntegration.IsAvailable(Config);
     internal uint? ParentMenuColor => parent?.CategoryMenuColor ?? parentBar.Config.MenuColor;
     internal uint? CategoryMenuColor => Config.MenuColor ?? ParentMenuColor;
     public bool activated = false;
@@ -67,6 +68,7 @@ public class ShortcutUI : IDisposable
 
     public void SetupHotkeys()
     {
+        if (!IsAvailable) return;
         if (Config.Hotkey > 0 && Config.Type != ShortcutType.Spacer)
             Keybind.AddHotkey(this);
 
@@ -92,6 +94,9 @@ public class ShortcutUI : IDisposable
 
     public void OnClick(bool v, bool mouse, bool wasHovered, bool outsideDraw = false)
     {
+        if (!IsAvailable) return;
+        if (MenuIntegration.Activate(Config)) return;
+        MenuPalette.Record(Config);
         if (mouse)
             animTime = -1;
         else
@@ -169,6 +174,8 @@ public class ShortcutUI : IDisposable
         var useIcon = ParseName(ref name, out var subName, out var tooltip, out var icon, out var args);
         var hasSubName = !string.IsNullOrEmpty(subName);
         var spacer = sh.Type == ShortcutType.Spacer;
+        var unavailable = !IsAvailable;
+        ImGui.BeginDisabled(unavailable);
 
         if (inCategory)
         {
@@ -221,7 +228,11 @@ public class ShortcutUI : IDisposable
                 ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0);
             }
 
-            ImGui.PushStyleColor(ImGuiCol.Text, c);
+            var labelColor = c;
+            var surface = inCategory && !parent.Config.CategoryNoBackground ? parent.CategoryMenuColor : buttonColor;
+            if (sh.Color == 0xFFFFFFFF && surface is uint tint)
+                labelColor = MenuTheme.ReadableText(tint, c);
+            ImGui.PushStyleColor(ImGuiCol.Text, labelColor);
             clicked = ImGui.Button(name, size);
             ImGui.PopStyleColor();
 
@@ -277,7 +288,8 @@ public class ShortcutUI : IDisposable
             parentBar.MaxHeight = size.Y;
         }
 
-        isHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.RectOnly);
+        ImGui.EndDisabled();
+        isHovered = !unavailable && ImGui.IsItemHovered(ImGuiHoveredFlags.RectOnly);
 
         var wasHovered = false;
         clicked = clicked || (activated && !parentBar.WasActivated);
@@ -305,7 +317,7 @@ public class ShortcutUI : IDisposable
             }
         }
 
-        if (clicked && !parentBar.IsDragging && !IsConfigPopupOpen())
+        if (!unavailable && clicked && !parentBar.IsDragging && !IsConfigPopupOpen())
         {
             if (!inCategory)
                 OnClick(parentBar.IsVertical, !activated, wasHovered);
@@ -371,7 +383,7 @@ public class ShortcutUI : IDisposable
         if (ImGui.IsWindowAppearing())
         {
             _fuckImGui = true;
-            categoryEntrance.Start(parentBar.Config.BarAnimation);
+            categoryEntrance.Start(parentBar.Config.BarAnimation, parentBar.Config.BarAnimationDuration);
         }
 
         parentBar.Reveal();
@@ -394,20 +406,24 @@ public class ShortcutUI : IDisposable
 
         var cols = Config.CategoryColumns;
         var width = (float)Math.Round(Config.CategoryWidth * ImGuiHelpers.GlobalScale * Config.CategoryScale);
+        var visibleIndex = 0;
 
         for (int i = 0; i < children.Count; i++)
         {
+            if (!children[i].IsAvailable && !children[i].Config.DimUnavailable)
+                continue;
             ImGui.PushID(i);
 
             children[i].DrawShortcut(width);
 
-            if (cols <= 0 || i % cols != cols - 1)
+            visibleIndex++;
+            if (cols <= 0 || visibleIndex % cols != 0)
                 ImGui.SameLine();
 
             ImGui.PopID();
         }
 
-        if (parentBar.Config.Editing || Config.SubList.Count < 1)
+        if (!parentBar.Config.LockedForEditing && (parentBar.Config.Editing || (Config.SubList?.Count ?? 0) < 1))
         {
             ImGui.PushStyleColor(ImGuiCol.Button, !Config.CategoryNoBackground ? Vector4.Zero : new Vector4(0.08f, 0.08f, 0.08f, 0.94f));
             var height = ImGui.GetFontSize() + Style.FramePadding.Y * 2;
@@ -439,7 +455,7 @@ public class ShortcutUI : IDisposable
 
     private void DrawConfig(bool hasIcon)
     {
-        if (!ImGui.BeginPopup("editShortcut")) return;
+        if (parentBar.Config.LockedForEditing || !ImGui.BeginPopup("editShortcut")) return;
 
         parentBar.Reveal();
         SetConfigPopupOpen();
@@ -546,13 +562,16 @@ public class ShortcutUI : IDisposable
 
     public void AddShortcut(ShCfg sh)
     {
+        if (parentBar.Config.LockedForEditing) return;
         Config.SubList.Add(sh);
+        MenuLibrary.EnsureIds(QoLBar.Config.BarCfgs);
         children.Add(new ShortcutUI(this));
         QoLBar.Config.Save();
     }
 
     public void RemoveShortcut(int i)
     {
+        if (parentBar.Config.LockedForEditing) return;
         if (QoLBar.Config.ExportOnDelete)
             ImGui.SetClipboardText(Importing.ExportShortcut(Config.SubList[i], false));
 
@@ -565,6 +584,7 @@ public class ShortcutUI : IDisposable
 
     public void ShiftShortcut(int i, bool increment)
     {
+        if (parentBar.Config.LockedForEditing) return;
         if (!increment ? i > 0 : i < (children.Count - 1))
         {
             var j = (increment ? i + 1 : i - 1);
@@ -679,7 +699,7 @@ public class ShortcutUI : IDisposable
 
     public static void DrawAddShortcut(BarUI barUI, ShortcutUI shUI)
     {
-        if (!ImGui.BeginPopup("addShortcut")) return;
+        if ((barUI ?? shUI?.parentBar)?.Config.LockedForEditing == true || !ImGui.BeginPopup("addShortcut")) return;
 
         barUI?.Reveal();
         shUI?.parentBar.Reveal();

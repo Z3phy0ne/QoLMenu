@@ -231,13 +231,7 @@ public static class ConditionManager
     {
         var set = QoLBar.Config.CndSetCfgs[from];
 
-        foreach (var bar in QoLBar.Config.BarCfgs)
-        {
-            if (bar.ConditionSet == from)
-                bar.ConditionSet = to;
-            else if (bar.ConditionSet == to)
-                bar.ConditionSet = from;
-        }
+        RemapConditionReferences(index => index == from ? to : index == to ? from : index);
 
         foreach (var condition in from s in QoLBar.Config.CndSetCfgs from condition in s.Conditions where condition.ID == Conditions.ConditionSetCondition.constID select condition)
         {
@@ -256,13 +250,7 @@ public static class ConditionManager
 
     public static void RemoveConditionSet(int i)
     {
-        foreach (var bar in QoLBar.Config.BarCfgs)
-        {
-            if (bar.ConditionSet > i)
-                bar.ConditionSet -= 1;
-            else if (bar.ConditionSet == i)
-                bar.ConditionSet = -1;
-        }
+        RemapConditionReferences(index => index > i ? index - 1 : index == i ? -1 : index);
 
         foreach (var s in QoLBar.Config.CndSetCfgs)
         {
@@ -282,6 +270,21 @@ public static class ConditionManager
         QoLBar.Config.Save();
 
         IPC.RemovedConditionSetProvider.SendMessage(i);
+    }
+
+    private static void RemapConditionReferences(Func<int, int> map)
+    {
+        var config = QoLBar.Config;
+        foreach (var bar in config.BarCfgs) bar.ConditionSet = map(bar.ConditionSet);
+        foreach (var entry in MenuLibrary.Entries(config.BarCfgs)) entry.Item.ConditionSet = map(entry.Item.ConditionSet);
+        foreach (var workspace in config.Workspaces) workspace.Condition = map(workspace.Condition);
+        foreach (var template in config.BarTemplates)
+        {
+            if (template.Bar == null) continue;
+            template.Bar.ConditionSet = map(template.Bar.ConditionSet);
+            foreach (var entry in MenuLibrary.Walk(template.Bar, template.Bar.ShortcutList, ""))
+                entry.Item.ConditionSet = map(entry.Item.ConditionSet);
+        }
     }
 
     public static void ShiftCondition(CndSetCfg set, CndCfg cndCfg, bool increment)

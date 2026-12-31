@@ -94,6 +94,10 @@ public class QoLBar : IDalamudPlugin
     [HelpMessage("Open the configuration menu.")]
     public void ToggleConfig(string command, string argument) => ToggleConfig();
 
+    [Command("/qolmenufind")]
+    [HelpMessage("Search the actions and categories in QoL Menu.")]
+    public void OpenShortcutSearch(string command, string argument) => MenuPalette.Open(argument);
+
     [Command("/qolmenuicons")]
     [HelpMessage("Open the icon browser.")]
     public void ToggleIconBrowser(string command = null, string argument = null) => IconBrowserUI.ToggleIconBrowser();

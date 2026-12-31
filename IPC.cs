@@ -16,8 +16,13 @@ public static class IPC
     public static readonly ICallGateProvider<int, int, object> MovedConditionSetProvider = DalamudApi.PluginInterface.GetIpcProvider<int, int, object>("QoLMenu.MovedConditionSet");
     public static readonly ICallGateProvider<int, object> RemovedConditionSetProvider = DalamudApi.PluginInterface.GetIpcProvider<int, object>("QoLMenu.RemovedConditionSet");
 
+    private static readonly ICallGateProvider<string, string, object> PublishActions = DalamudApi.PluginInterface.GetIpcProvider<string, string, object>("QoLMenu.PublishActions");
+    private static readonly ICallGateProvider<string, object> WithdrawActions = DalamudApi.PluginInterface.GetIpcProvider<string, object>("QoLMenu.WithdrawActions");
+
     public static void Initialize()
     {
+        PublishActions.RegisterAction(MenuIntegration.Publish);
+        WithdrawActions.RegisterAction(MenuIntegration.Withdraw);
         GetVersionProvider.RegisterFunc(() => QoLBar.Config.PluginVersion);
         GetIPCVersionProvider.RegisterFunc(() => IPCVersion);
         ImportBarProvider.RegisterAction(import => QoLBar.Plugin.ui.ImportBar(import));
@@ -27,6 +32,8 @@ public static class IPC
 
     public static void Dispose()
     {
+        PublishActions.UnregisterAction();
+        WithdrawActions.UnregisterAction();
         GetVersionProvider.UnregisterFunc();
         GetIPCVersionProvider.UnregisterFunc();
         ImportBarProvider.UnregisterAction();
